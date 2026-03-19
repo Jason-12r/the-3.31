@@ -1,0 +1,14 @@
+{
+  "name": "stitch-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --port 5173",
+    "sync:pages": "node scripts/sync-pages.mjs"
+  },
+  "dependencies": {
+    "vite": "^7.0.0"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "stitch-app",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w backend & npm run dev -w frontend",
+    "dev:backend": "npm run dev -w backend",
+    "dev:frontend": "npm run dev -w frontend",
+    "sync:pages": "npm run sync:pages -w frontend",
+    "seed": "npm run seed -w backend"
+  }
+}

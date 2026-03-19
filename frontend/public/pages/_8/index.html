@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>历史任务档案页 - 任务管理系统</title>
+<!-- BEGIN: External Resources -->
+<!-- Tailwind CSS v3 CDN -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Google Fonts: EB Garamond -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..800;1,400..800&amp;display=swap" rel="stylesheet"/>
+<!-- END: External Resources -->
+<!-- BEGIN: Tailwind Configuration -->
+<script data-purpose="tailwind-config">
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            primary: {
+              DEFAULT: '#09b3ba',
+              light: '#0bcad2',
+              dark: '#078f95',
+            },
+            darkBg: '#0f172a',
+            darkSurface: '#1e293b',
+            darkBorder: '#334155'
+          },
+          borderRadius: {
+            'custom': '8px', // ROUND_EIGHT
+          },
+          fontFamily: {
+            'garamond': ['"EB Garamond"', 'serif'],
+          }
+        }
+      }
+    }
+  </script>
+<!-- END: Tailwind Configuration -->
+<!-- BEGIN: Custom Styles -->
+<style data-purpose="global-layout">
+    body {
+      background-color: #0f172a; /* color_mode: DARK */
+      color: #f1f5f9;
+      font-family: 'EB Garamond', serif; /* font: EB_GARAMOND */
+      min-height: 100vh;
+    }
+    /* Custom Scrollbar for Dark Mode */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #1e293b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+<style data-purpose="table-customization">
+    .ant-table-wrapper {
+      background: #1e293b;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #334155;
+    }
+    /* Mimicking Ant Design Table Styles in Tailwind */
+    .table-row-hover:hover {
+      background-color: rgba(9, 179, 186, 0.05);
+    }
+    .status-tag {
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      border: 1px solid transparent;
+    }
+  </style>
+<!-- END: Custom Styles -->
+</head>
+<body class="dark p-6 md:p-12">
+<!-- BEGIN: Main Container -->
+<main class="max-w-7xl mx-auto space-y-8" data-purpose="archive-page-container">
+<!-- BEGIN: Header Section -->
+<header class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-darkBorder pb-6">
+<div data-purpose="page-title">
+<h1 class="text-3xl font-bold tracking-tight text-white flex items-center gap-3">
+<svg class="h-8 w-8 text-primary" fill="none" stroke="currentColor" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+<path d="box-archive" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+<path d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+          历史任务档案
+        </h1>
+<p class="text-slate-400 mt-1">查看、筛选并导出系统中所有已完成或归档的历史任务记录</p>
+</div>
+<div class="flex gap-3" data-purpose="action-buttons">
+<button class="px-4 py-2 bg-darkSurface border border-darkBorder hover:border-primary text-slate-300 rounded-custom transition-all duration-200 flex items-center gap-2">
+<svg class="h-4 w-4" fill="none" stroke="currentColor" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+<path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+          导出 CSV
+        </button>
+<button class="px-4 py-2 bg-primary hover:bg-primary-dark text-white rounded-custom transition-all duration-200 font-semibold shadow-lg shadow-primary/20">
+          + 新建查询
+        </button>
+</div>
+</header>
+<!-- END: Header Section -->
+<!-- BEGIN: Filter Bar -->
+<section class="bg-darkSurface p-6 rounded-custom border border-darkBorder shadow-xl" data-purpose="filter-bar">
+<div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+<!-- Search Input -->
+<div class="space-y-2">
+<label class="block text-sm font-medium text-slate-400">任务名称</label>
+<input class="w-full bg-darkBg border-darkBorder text-white rounded-custom focus:ring-primary focus:border-primary placeholder-slate-600" placeholder="搜索任务标题或编号..." type="text"/>
+</div>
+<!-- Status Filter -->
+<div class="space-y-2">
+<label class="block text-sm font-medium text-slate-400">任务状态</label>
+<select class="w-full bg-darkBg border-darkBorder text-white rounded-custom focus:ring-primary focus:border-primary appearance-none">
+<option>全部状态</option>
+<option>已完成</option>
+<option>已取消</option>
+<option>异常关闭</option>
+</select>
+</div>
+<!-- Date Range -->
+<div class="space-y-2">
+<label class="block text-sm font-medium text-slate-400">归档日期</label>
+<div class="flex items-center bg-darkBg border border-darkBorder rounded-custom px-3">
+<input class="bg-transparent border-none text-xs text-white focus:ring-0 w-full py-2" type="date"/>
+<span class="text-slate-600 mx-2">-</span>
+<input class="bg-transparent border-none text-xs text-white focus:ring-0 w-full py-2" type="date"/>
+</div>
+</div>
+<!-- Priority Filter -->
+<div class="space-y-2 flex items-end">
+<button class="w-full bg-primary/10 text-primary border border-primary/30 hover:bg-primary/20 py-2 rounded-custom transition-all font-medium">
+            应用筛选条件
+          </button>
+</div>
+</div>
+</section>
+<!-- END: Filter Bar -->
+<!-- BEGIN: Archive Table -->
+<section class="bg-darkSurface border border-darkBorder rounded-custom shadow-2xl overflow-hidden" data-purpose="task-table-container">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse" id="archive-table">
+<thead>
+<tr class="bg-slate-800/50 border-b border-darkBorder">
+<th class="px-6 py-4 text-sm font-semibold text-slate-300 uppercase tracking-wider">任务编号</th>
+<th class="px-6 py-4 text-sm font-semibold text-slate-300 uppercase tracking-wider">任务标题</th>
+<th class="px-6 py-4 text-sm font-semibold text-slate-300 uppercase tracking-wider">负责人</th>
+<th class="px-6 py-4 text-sm font-semibold text-slate-300 uppercase tracking-wider">优先级</th>
+<th class="px-6 py-4 text-sm font-semibold text-slate-300 uppercase tracking-wider">完成时间</th>
+<th class="px-6 py-4 text-sm font-semibold text-slate-300 uppercase tracking-wider">状态</th>
+<th class="px-6 py-4 text-sm font-semibold text-slate-300 uppercase tracking-wider text-right">操作</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-darkBorder">
+<!-- Row 1 -->
+<tr class="table-row-hover transition-colors">
+<td class="px-6 py-4 text-sm font-mono text-primary">#TASK-8902</td>
+<td class="px-6 py-4 text-sm font-medium text-slate-200">Q3 季度财务报告审计</td>
+<td class="px-6 py-4">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full bg-blue-500 flex items-center justify-center text-[10px] text-white">张</div>
+<span class="text-sm text-slate-400">张晓明</span>
+</div>
+</td>
+<td class="px-6 py-4">
+<span class="text-xs px-2 py-1 bg-red-500/10 text-red-400 border border-red-500/20 rounded">紧急</span>
+</td>
+<td class="px-6 py-4 text-sm text-slate-400">2023-11-20 14:30</td>
+<td class="px-6 py-4">
+<span class="status-tag bg-emerald-500/10 text-emerald-400 border-emerald-500/20">已完成</span>
+</td>
+<td class="px-6 py-4 text-right">
+<button class="text-primary hover:text-primary-light text-sm font-medium">查看详情</button>
+</td>
+</tr>
+<!-- Row 2 -->
+<tr class="table-row-hover transition-colors">
+<td class="px-6 py-4 text-sm font-mono text-primary">#TASK-8841</td>
+<td class="px-6 py-4 text-sm font-medium text-slate-200">前端组件库 v2.0 迁移指南</td>
+<td class="px-6 py-4">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full bg-purple-500 flex items-center justify-center text-[10px] text-white">L</div>
+<span class="text-sm text-slate-400">Li Wang</span>
+</div>
+</td>
+<td class="px-6 py-4">
+<span class="text-xs px-2 py-1 bg-yellow-500/10 text-yellow-400 border border-yellow-500/20 rounded">高</span>
+</td>
+<td class="px-6 py-4 text-sm text-slate-400">2023-11-18 09:15</td>
+<td class="px-6 py-4">
+<span class="status-tag bg-emerald-500/10 text-emerald-400 border-emerald-500/20">已完成</span>
+</td>
+<td class="px-6 py-4 text-right">
+<button class="text-primary hover:text-primary-light text-sm font-medium">查看详情</button>
+</td>
+</tr>
+<!-- Row 3 -->
+<tr class="table-row-hover transition-colors">
+<td class="px-6 py-4 text-sm font-mono text-primary">#TASK-8765</td>
+<td class="px-6 py-4 text-sm font-medium text-slate-200">旧版 API 接口下线评估</td>
+<td class="px-6 py-4">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full bg-slate-600 flex items-center justify-center text-[10px] text-white">陈</div>
+<span class="text-sm text-slate-400">陈志远</span>
+</div>
+</td>
+<td class="px-6 py-4">
+<span class="text-xs px-2 py-1 bg-slate-500/10 text-slate-400 border border-slate-500/20 rounded">中</span>
+</td>
+<td class="px-6 py-4 text-sm text-slate-400">2023-11-15 17:45</td>
+<td class="px-6 py-4">
+<span class="status-tag bg-slate-500/10 text-slate-400 border-slate-500/20">已取消</span>
+</td>
+<td class="px-6 py-4 text-right">
+<button class="text-primary hover:text-primary-light text-sm font-medium">查看详情</button>
+</td>
+</tr>
+<!-- Row 4 -->
+<tr class="table-row-hover transition-colors">
+<td class="px-6 py-4 text-sm font-mono text-primary">#TASK-8612</td>
+<td class="px-6 py-4 text-sm font-medium text-slate-200">服务器机房例行维护检修</td>
+<td class="px-6 py-4">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full bg-emerald-500 flex items-center justify-center text-[10px] text-white">运维</div>
+<span class="text-sm text-slate-400">运维小组</span>
+</div>
+</td>
+<td class="px-6 py-4">
+<span class="text-xs px-2 py-1 bg-blue-500/10 text-blue-400 border border-blue-500/20 rounded">普通</span>
+</td>
+<td class="px-6 py-4 text-sm text-slate-400">2023-11-10 23:00</td>
+<td class="px-6 py-4">
+<span class="status-tag bg-emerald-500/10 text-emerald-400 border-emerald-500/20">已完成</span>
+</td>
+<td class="px-6 py-4 text-right">
+<button class="text-primary hover:text-primary-light text-sm font-medium">查看详情</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- BEGIN: Pagination Container -->
+<footer class="p-6 bg-slate-800/30 flex items-center justify-between border-t border-darkBorder" data-purpose="pagination">
+<span class="text-sm text-slate-400">
+          共 <span class="text-slate-200 font-semibold">1,248</span> 条记录
+        </span>
+<nav aria-label="Pagination" class="flex items-center gap-2">
+<button class="p-2 border border-darkBorder rounded hover:bg-darkBg disabled:opacity-30 transition-colors" disabled="">
+<svg class="h-4 w-4" fill="none" stroke="currentColor" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+<path d="M15 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</button>
+<button class="w-8 h-8 flex items-center justify-center rounded-custom bg-primary text-white font-bold text-sm">1</button>
+<button class="w-8 h-8 flex items-center justify-center rounded-custom hover:bg-darkBg text-slate-400 text-sm">2</button>
+<button class="w-8 h-8 flex items-center justify-center rounded-custom hover:bg-darkBg text-slate-400 text-sm">3</button>
+<span class="text-slate-600">...</span>
+<button class="w-8 h-8 flex items-center justify-center rounded-custom hover:bg-darkBg text-slate-400 text-sm">125</button>
+<button class="p-2 border border-darkBorder rounded hover:bg-darkBg transition-colors">
+<svg class="h-4 w-4" fill="none" stroke="currentColor" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+<path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</button>
+<select class="ml-4 bg-darkBg border-darkBorder text-slate-400 text-xs rounded-custom py-1">
+<option>10 条/页</option>
+<option selected="">20 条/页</option>
+<option>50 条/页</option>
+</select>
+</nav>
+</footer>
+<!-- END: Pagination Container -->
+</section>
+<!-- END: Archive Table -->
+</main>
+<!-- END: Main Container -->
+<!-- BEGIN: Interactive Logic -->
+<script data-purpose="table-interactions">
+    // Placeholder for table sorting or row selection logic
+    document.addEventListener('DOMContentLoaded', () => {
+      console.log('Archive Table Initialized with Theme Custom Color: #09b3ba');
+      
+      const rows = document.querySelectorAll('#archive-table tbody tr');
+      rows.forEach(row => {
+        row.addEventListener('click', () => {
+          // Logic for selecting a row or navigating to detail
+          console.log('Row clicked:', row.cells[0].innerText);
+        });
+      });
+    });
+  </script>
+<!-- END: Interactive Logic -->
+<script src="/shared/bridge.js" defer></script>
+<script src="/shared/pages/_8.js" defer></script>
+</body></html>

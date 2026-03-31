@@ -38,15 +38,21 @@ function setFrame(page) {
 
 window.addEventListener('hashchange', () => setFrame(getPageFromHash()));
 
-document.getElementById('btn-refresh').addEventListener('click', () => {
-  const frame = document.getElementById('frame');
-  frame.src = frame.src;
-});
+const refreshBtn = document.getElementById('btn-refresh');
+if (refreshBtn) {
+  refreshBtn.addEventListener('click', () => {
+    const frame = document.getElementById('frame');
+    frame.src = frame.src;
+  });
+}
 
-document.getElementById('btn-open').addEventListener('click', () => {
-  const page = getPageFromHash();
-  window.open(ROUTES[page], '_blank', 'noopener,noreferrer');
-});
+const openBtn = document.getElementById('btn-open');
+if (openBtn) {
+  openBtn.addEventListener('click', () => {
+    const page = getPageFromHash();
+    window.open(ROUTES[page], '_blank', 'noopener,noreferrer');
+  });
+}
 
 // Bridge from embedded pages to host navigation
 window.addEventListener('message', (event) => {

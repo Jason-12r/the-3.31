@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 
 <html lang="zh-CN"><head>
 <meta charset="utf-8"/>
@@ -15,8 +15,8 @@
       theme: {
         extend: {
           colors: {
-            primary: '#09b3ba',
-            dark: '#0f172a',
+            primary: '#d4a373',
+            dark: '#111317',
             surface: '#1e293b',
           },
           fontFamily: {
@@ -32,7 +32,7 @@
 <style data-purpose="custom-typography">
     body {
       font-family: 'EB Garamond', serif;
-      background-color: #0f172a; /* color_mode: DARK */
+      background-color: #111317; /* color_mode: DARK */
       color: #e2e8f0;
     }
   </style>
@@ -44,7 +44,7 @@
       transition: all 0.3s ease;
     }
     .status-card:hover {
-      border-color: #09b3ba;
+      border-color: #d4a373;
     }
     /* Skeleton Pulse Animation */
     @keyframes skeleton-loading {
@@ -57,6 +57,11 @@
       animation: skeleton-loading 1.4s ease infinite;
     }
   </style>
+    <style>
+        .bg-gradient-radial {
+            background: radial-gradient(circle at top right, rgba(212,163,115,0.08) 0%, #0a0c10 80%);
+        }
+    </style>
 </head>
 <body class="min-h-screen py-12 px-4">
 <!-- BEGIN: MainContainer -->
@@ -158,7 +163,7 @@
 <!-- END: Footer -->
 <script data-purpose="interactivity">
     // Simple script to toggle between states if needed for demo purposes
-    console.log('States Page Loaded - Theme: DARK, Custom Color: #09b3ba');
+    console.log('States Page Loaded - Theme: DARK, Custom Color: #d4a373');
   </script>
 <script src="/shared/bridge.js" defer></script>
 <script src="/shared/pages/_13.js" defer></script>

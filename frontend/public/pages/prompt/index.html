@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 
 <html lang="zh-CN"><head>
 <meta charset="utf-8"/>
@@ -14,8 +14,8 @@
       theme: {
         extend: {
           colors: {
-            primary: '#09b3ba',
-            dark: '#0f172a',
+            primary: '#d4a373',
+            dark: '#111317',
             editor: '#1e293b',
           },
           borderRadius: {
@@ -43,7 +43,7 @@
       background: #1e293b;
     }
     .custom-scrollbar::-webkit-scrollbar-thumb {
-      background: #09b3ba;
+      background: #d4a373;
       border-radius: 4px;
     }
     .code-font {
@@ -57,7 +57,7 @@
       transition: all 0.3s ease;
     }
     .ant-list-item:hover {
-      background-color: rgba(9, 179, 186, 0.05);
+      background-color: rgba(212, 163, 115, 0.05);
     }
     .diff-added {
       background-color: rgba(16, 185, 129, 0.2);
@@ -69,6 +69,11 @@
     }
   </style>
 <!-- END: Custom Styles -->
+    <style>
+        .bg-gradient-radial {
+            background: radial-gradient(circle at top right, rgba(212,163,115,0.08) 0%, #0a0c10 80%);
+        }
+    </style>
 </head>
 <body class="min-h-screen">
 <!-- BEGIN: Navigation -->

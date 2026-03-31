@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 
 <html lang="zh-CN"><head>
 <meta charset="utf-8"/>
@@ -15,9 +15,9 @@
       theme: {
         extend: {
           colors: {
-            primary: '#09b3ba',
+            primary: '#d4a373',
             dark: {
-              900: '#0f172a',
+              900: '#111317',
               800: '#1e293b',
               700: '#334155',
               600: '#475569',
@@ -35,7 +35,7 @@
   </script>
 <style data-purpose="global-styles">
     body {
-      background-color: #0f172a; /* Dark background per THEME_1 */
+      background-color: #111317; /* Dark background per THEME_1 */
       color: #e2e8f0;
       font-family: 'EB Garamond', serif;
     }
@@ -55,6 +55,11 @@
       to { opacity: 1; transform: scale(1); }
     }
   </style>
+    <style>
+        .bg-gradient-radial {
+            background: radial-gradient(circle at top right, rgba(212,163,115,0.08) 0%, #0a0c10 80%);
+        }
+    </style>
 </head>
 <body class="min-h-screen">
 <!-- BEGIN: MainHeader -->

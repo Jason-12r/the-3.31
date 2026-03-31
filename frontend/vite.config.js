@@ -4,8 +4,8 @@ export default defineConfig({
   server: {
     strictPort: true,
     proxy: {
-      '/api': 'http://localhost:5174',
-      '/health': 'http://localhost:5174'
+      '/api': 'http://localhost:12347',
+      '/health': 'http://localhost:12347'
     }
   }
 });

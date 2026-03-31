@@ -2,15 +2,21 @@
   const { api, toast, navigate } = window.Stitch || {};
   if (!api) return;
 
-  function qsa(sel, root = document) {
-    return Array.from(root.querySelectorAll(sel));
-  }
-  function qs(sel, root = document) {
-    return root.querySelector(sel);
-  }
-  function setText(el, v) {
-    if (el) el.textContent = v;
-  }
+  const qs = (sel, root = document) => root.querySelector(sel);
+  const createEl = (html) => {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = html.trim();
+    return tpl.content.firstElementChild;
+  };
+
+  const searchInput = document.getElementById('floating-search-input');
+  const searchBtn = document.getElementById('floating-search-btn');
+  const exportBtn = document.getElementById('btn-export-csv');
+  const newQueryBtn = document.getElementById('btn-new-query');
+  const pageSizeSelect = document.getElementById('page-size-select');
+  const tableBody = qs('#archive-table tbody');
+  const totalEl = qs('[data-purpose="pagination"] span span');
+  const paginationBox = document.getElementById('pagination-pages');
 
   const state = {
     q: '',
@@ -21,201 +27,208 @@
     pageSize: 20,
   };
 
-  // Controls
-  const searchInput = qs('input[placeholder*="搜索任务"]');
-  const statusSelect = qsa('select').find((s) => qsa('option', s).some((o) => (o.textContent || '').includes('全部状态')));
-  const dateInputs = qsa('input[type="date"]');
-  const applyBtn = qsa('button').find((b) => (b.textContent || '').includes('应用筛选条件'));
-  const exportBtn = qsa('button').find((b) => (b.textContent || '').includes('导出 CSV'));
-  const newQueryBtn = qsa('button').find((b) => (b.textContent || '').includes('新建查询'));
-  const pageSizeSelect = qsa('select').find((s) => qsa('option', s).some((o) => (o.textContent || '').includes('条/页')));
+  const priorityClass = {
+    紧急: 'bg-red-500/10 text-red-400 border border-red-500/20',
+    高: 'bg-yellow-500/10 text-yellow-400 border border-yellow-500/20',
+    中: 'bg-slate-500/10 text-slate-400 border border-slate-500/20',
+    普通: 'bg-blue-500/10 text-blue-400 border border-blue-500/20',
+  };
 
-  function mapStatusUiToApi(v) {
-    if (!v || v.includes('全部')) return 'all';
-    if (v.includes('已完成')) return 'completed';
-    if (v.includes('已取消')) return 'cancelled';
-    if (v.includes('异常')) return 'closed';
-    return 'all';
+  const statusClass = {
+    completed: {
+      text: '已完成',
+      cls: 'status-tag bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+    },
+    cancelled: {
+      text: '已取消',
+      cls: 'status-tag bg-slate-500/10 text-slate-400 border-slate-500/20',
+    },
+    closed: {
+      text: '异常关闭',
+      cls: 'status-tag bg-red-500/10 text-red-400 border-red-500/20',
+    },
+  };
+
+  function fmtDate(s) {
+    if (!s) return '';
+    return s.replace('T', ' ').slice(0, 16);
   }
 
-  function buildQs() {
-    const qs = new URLSearchParams();
-    if (state.q) qs.set('q', state.q);
-    if (state.status) qs.set('status', state.status);
-    if (state.start) qs.set('start', state.start);
-    if (state.end) qs.set('end', state.end);
-    qs.set('page', String(state.page));
-    qs.set('pageSize', String(state.pageSize));
-    return qs.toString();
+  function renderRows(items) {
+    if (!tableBody) return;
+    tableBody.innerHTML = '';
+    if (!items.length) {
+      tableBody.appendChild(
+        createEl(
+          `<tr class="table-row-hover"><td colspan="7" class="px-6 py-6 text-center text-slate-500">暂无数据</td></tr>`
+        )
+      );
+      return;
+    }
+
+    items.forEach((it) => {
+      const priCls = priorityClass[it.priority] || priorityClass['普通'];
+      const statusMeta = statusClass[it.status] || statusClass.closed;
+      const row = createEl(`
+        <tr class="table-row-hover transition-colors">
+          <td class="px-6 py-4 text-sm font-mono text-primary">${it.task_no}</td>
+          <td class="px-6 py-4 text-sm font-medium text-slate-200"><span class="title-chip">${it.title}</span></td>
+          <td class="px-6 py-4">
+            <div class="flex items-center gap-2">
+              <div class="w-6 h-6 rounded-full bg-emerald-500 flex items-center justify-center text-[10px] text-white">${it.owner_initial || '?'}</div>
+              <span class="text-sm text-slate-400">${it.owner}</span>
+            </div>
+          </td>
+          <td class="px-6 py-4"><span class="${priCls} text-xs px-2 py-1 rounded">${it.priority}</span></td>
+          <td class="px-6 py-4 text-sm text-slate-400">${fmtDate(it.completed_at)}</td>
+          <td class="px-6 py-4"><span class="${statusMeta.cls}">${statusMeta.text}</span></td>
+          <td class="px-6 py-4 text-right">
+            <button class="glass-btn glass-btn--ghost text-sm font-medium px-3 py-2">查看详情</button>
+          </td>
+        </tr>
+      `);
+      const btn = qs('button', row);
+      btn?.addEventListener('click', () => {
+        const jobId = String(it.task_no || '').replace(/^#?TASK-/, 'job_').toLowerCase();
+        localStorage.setItem('stitch_last_job_id', jobId);
+        navigate?.('task-trace');
+      });
+      tableBody.appendChild(row);
+    });
   }
 
-  async function hydrate() {
+  function renderPagination(total) {
+    if (!paginationBox) return;
+    const maxPage = Math.max(1, Math.ceil(total / state.pageSize));
+    const pages = [1, state.page - 1, state.page, state.page + 1, maxPage]
+      .filter((p) => p >= 1 && p <= maxPage)
+      .sort((a, b) => a - b)
+      .filter((p, i, arr) => (i === 0 ? true : p !== arr[i - 1]));
+
+    const btnBase = 'glass-btn glass-btn--ghost glass-btn--square text-slate-200 text-sm';
+    paginationBox.innerHTML = '';
+
+    const prev = createEl(`
+      <button class="glass-btn glass-btn--ghost glass-btn--icon" ${state.page === 1 ? 'disabled' : ''}>
+        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+      </button>`);
+    prev.addEventListener('click', () => {
+      if (state.page > 1) {
+        state.page -= 1;
+        hydrate();
+      }
+    });
+    paginationBox.appendChild(prev);
+
+    pages.forEach((p, idx) => {
+      if (idx > 0 && pages[idx - 1] + 1 < p) {
+        paginationBox.appendChild(createEl(`<span class="text-slate-600">...</span>`));
+      }
+      const btn = createEl(`<button class="${btnBase} ${p === state.page ? 'glass-btn--primary is-active font-bold' : ''}">${p}</button>`);
+      btn.addEventListener('click', () => {
+        state.page = p;
+        hydrate();
+      });
+      paginationBox.appendChild(btn);
+    });
+
+    const next = createEl(`
+      <button class="glass-btn glass-btn--ghost glass-btn--icon" ${state.page >= maxPage ? 'disabled' : ''}>
+        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+      </button>`);
+    next.addEventListener('click', () => {
+      if (state.page < maxPage) {
+        state.page += 1;
+        hydrate();
+      }
+    });
+    paginationBox.appendChild(next);
+  }
+
+  let refreshTimer = null;
+  let loading = false;
+
+  async function hydrate({ silent = false } = {}) {
+    if (loading) return;
+    loading = true;
+    state.q = (searchInput?.value || '').trim();
     try {
-      const res = await api(`/api/jobs/archive?${buildQs()}`);
-      const tbody = qs('tbody');
-      if (!tbody) return;
-      const rows = qsa('tr', tbody);
-      const items = res.items || [];
-
-      for (let i = 0; i < rows.length; i++) {
-        const it = items[i];
-        const tds = qsa('td', rows[i]);
-        if (!it) {
-          tds.forEach((td) => setText(td, ''));
-          continue;
-        }
-        if (tds[0]) setText(tds[0], it.task_no);
-        if (tds[1]) setText(tds[1], it.title);
-        if (tds[2]) {
-          const name = tds[2].querySelector('span.text-sm');
-          const avatar = tds[2].querySelector('div.w-6');
-          if (name) setText(name, it.owner);
-          if (avatar) setText(avatar, it.owner_initial);
-        }
-        if (tds[3]) {
-          const pr = tds[3].querySelector('span');
-          if (pr) {
-            setText(pr, it.priority);
-            const base = `text-xs px-2 py-1 rounded border`;
-            const style =
-              it.priority === '紧急'
-                ? `${base} bg-red-500/10 text-red-400 border-red-500/20`
-                : it.priority === '高'
-                  ? `${base} bg-yellow-500/10 text-yellow-400 border-yellow-500/20`
-                  : it.priority === '普通'
-                    ? `${base} bg-blue-500/10 text-blue-400 border-blue-500/20`
-                    : `${base} bg-slate-500/10 text-slate-400 border-slate-500/20`;
-            pr.className = style;
-          }
-        }
-        if (tds[4]) setText(tds[4], it.completed_at.replace('T', ' ').slice(0, 16));
-        if (tds[5]) {
-          const tag = tds[5].querySelector('span');
-          if (tag) {
-            const isCompleted = it.status === 'completed';
-            const isCancelled = it.status === 'cancelled';
-            setText(tag, isCompleted ? '已完成' : isCancelled ? '已取消' : '异常关闭');
-            tag.className = isCompleted
-              ? 'status-tag bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-              : isCancelled
-                ? 'status-tag bg-slate-500/10 text-slate-400 border-slate-500/20'
-                : 'status-tag bg-red-500/10 text-red-400 border-red-500/20';
-          }
-        }
-        const btn = rows[i].querySelector('button');
-        if (btn) {
-          btn.onclick = () => {
-            // map back to job id for trace page
-            const jobId = it.task_no.replace(/^#TASK-/, 'job_').toLowerCase();
-            localStorage.setItem('stitch_last_job_id', jobId);
-            navigate('task-trace');
-          };
-        }
-      }
-
-      // total footer
-      const totalSpan = qsa('[data-purpose="pagination"] span')[0];
-      if (totalSpan) {
-        const strong = totalSpan.querySelector('span');
-        if (strong) setText(strong, res.total.toLocaleString());
-      }
-
-      // pagination controls
-      const footer = qs('[data-purpose="pagination"]');
-      if (footer) {
-        const prev = qsa('button', footer).find((b) => b.disabled !== undefined && b.querySelector('path[d*=\"15 19\"]'));
-        const next = qsa('button', footer).find((b) => b.querySelector('path[d*=\"9 5\"]'));
-        const maxPage = Math.max(1, Math.ceil(res.total / res.pageSize));
-        if (prev) {
-          prev.disabled = res.page <= 1;
-          prev.onclick = () => {
-            if (state.page > 1) {
-              state.page -= 1;
-              hydrate();
-            }
-          };
-        }
-        if (next) {
-          next.onclick = () => {
-            if (state.page < maxPage) {
-              state.page += 1;
-              hydrate();
-            }
-          };
-        }
-        const pageBtns = qsa('button', footer).filter((b) => /^\d+$/.test((b.textContent || '').trim()));
-        pageBtns.forEach((b) => {
-          const n = Number(b.textContent.trim());
-          b.onclick = () => {
-            state.page = n;
-            hydrate();
-          };
-        });
-      }
-    } catch {
-      toast?.('加载历史任务失败：请先登录', 'error');
+      const qsObj = new URLSearchParams({
+        q: state.q,
+        status: state.status,
+        start: state.start,
+        end: state.end,
+        page: String(state.page),
+        pageSize: String(state.pageSize),
+      });
+      const res = await api(`/api/jobs/archive?${qsObj.toString()}`);
+      renderRows(res.items || []);
+      if (totalEl) totalEl.textContent = (res.total || 0).toLocaleString();
+      renderPagination(res.total || 0);
+    } catch (err) {
+      if (!silent) toast?.('加载历史任务失败，请稍后重试', 'error');
+      console.error(err);
+    } finally {
+      loading = false;
     }
   }
 
-  if (searchInput) searchInput.addEventListener('input', () => (state.q = searchInput.value.trim()));
-  if (statusSelect) statusSelect.addEventListener('change', () => (state.status = mapStatusUiToApi(statusSelect.value)));
-  if (dateInputs[0]) dateInputs[0].addEventListener('change', () => (state.start = dateInputs[0].value));
-  if (dateInputs[1]) dateInputs[1].addEventListener('change', () => (state.end = dateInputs[1].value));
-  if (pageSizeSelect) {
-    pageSizeSelect.addEventListener('change', () => {
-      const v = pageSizeSelect.value;
-      const n = Number(String(v).match(/\d+/)?.[0] || 20);
-      state.pageSize = n;
+  // Event bindings
+  searchBtn?.addEventListener('click', () => {
+    state.page = 1;
+    hydrate();
+  });
+  searchInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
       state.page = 1;
       hydrate();
-    });
-    // init from selected option text
-    const opt = qsa('option', pageSizeSelect).find((o) => o.selected);
-    if (opt) {
-      const n = Number(String(opt.textContent).match(/\d+/)?.[0] || 20);
-      state.pageSize = n;
     }
-  }
+  });
 
-  if (applyBtn) {
-    applyBtn.addEventListener('click', () => {
-      state.page = 1;
-      hydrate();
+  pageSizeSelect?.addEventListener('change', () => {
+    const n = Number(String(pageSizeSelect.value).match(/\d+/)?.[0] || 20);
+    state.pageSize = n;
+    state.page = 1;
+    hydrate();
+  });
+
+  exportBtn?.addEventListener('click', () => {
+    const qsObj = new URLSearchParams({
+      q: state.q,
+      status: state.status,
+      start: state.start,
+      end: state.end,
     });
-  }
+    const a = document.createElement('a');
+    a.href = `/api/jobs/archive.csv?${qsObj.toString()}`;
+    a.download = 'jobs-archive.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast?.('已开始导出 CSV', 'success');
+  });
 
-  if (exportBtn) {
-    exportBtn.addEventListener('click', () => {
-      const url = `/api/jobs/archive.csv?${buildQs()}`;
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'jobs-archive.csv';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      toast?.('已导出 CSV', 'success');
-    });
-  }
+  newQueryBtn?.addEventListener('click', async () => {
+    try {
+      const name = prompt('查询名称', `查询-${new Date().toISOString().slice(0, 10)}`);
+      if (!name) return;
+      const current = await api('/api/settings').catch(() => ({ settings: {} }));
+      const saved = current.settings?.saved_queries || [];
+      saved.push({ name, ...state, created_at: new Date().toISOString() });
+      await api('/api/settings', { method: 'PUT', body: { ...(current.settings || {}), saved_queries: saved } });
+      toast?.('已保存查询', 'success');
+    } catch (err) {
+      console.error(err);
+      toast?.('保存查询失败', 'error');
+    }
+  });
 
-  if (newQueryBtn) {
-    newQueryBtn.addEventListener('click', async () => {
-      // Persist query into backend settings, still front/back separated
-      try {
-        const name = prompt('查询名称', `查询-${new Date().toISOString().slice(0, 10)}`);
-        if (!name) return;
-        const current = await api('/api/settings').catch(() => ({ settings: {} }));
-        const saved = current.settings?.saved_queries || [];
-        saved.push({ name, ...state, created_at: new Date().toISOString() });
-        await api('/api/settings', { method: 'PUT', body: { ...(current.settings || {}), saved_queries: saved } });
-        toast?.('已保存查询', 'success');
-      } catch {
-        toast?.('保存查询失败', 'error');
-      }
-    });
+  function startAutoRefresh() {
+    if (refreshTimer) clearInterval(refreshTimer);
+    refreshTimer = setInterval(() => hydrate({ silent: true }), 30000);
   }
-
-  // init defaults from UI
-  if (statusSelect) state.status = mapStatusUiToApi(statusSelect.value);
 
   hydrate();
+  startAutoRefresh();
+  window.__archiveHydrate = hydrate;
 })();

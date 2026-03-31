@@ -1,215 +1,251 @@
 (function () {
   const { api, toast, navigate } = window.Stitch || {};
-  if (!navigate || !api) return;
+  if (!api || !navigate) return;
 
-  // Sidebar links in prototype are href="#"
-  const map = [
-    ['控制面板', 'factory'],
-    ['任务管理', 'tasks-archive'],
-    ['数字资产', 'favorites'],
-    ['分发分析', 'analytics'],
-    ['客户分析', 'deep-analytics'],
-    ['素材中心', 'favorites'],
-  ];
+  const navMap = {
+    AI内容工厂: 'factory',
+    历史任务档案: 'tasks-archive',
+    常用内容收藏夹: 'favorites',
+    表现基站监控: 'analytics',
+    深度数据分析: 'deep-analytics',
+    素材收藏中心: 'favorites',
+  };
 
-  for (const [label, page] of map) {
-    const a = Array.from(document.querySelectorAll('a')).find((x) => (x.textContent || '').includes(label));
-    if (a) a.addEventListener('click', (e) => { e.preventDefault(); navigate(page); });
-  }
+  Object.entries(navMap).forEach(([label, page]) => {
+    const link = Array.from(document.querySelectorAll('a')).find((a) => (a.textContent || '').includes(label));
+    if (link) {
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        navigate(page);
+      });
+    }
+  });
 
-  function qsa(sel, root = document) {
-    return Array.from(root.querySelectorAll(sel));
-  }
-
-  function setText(el, text) {
+  const qsa = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const qs = (sel, root = document) => root.querySelector(sel);
+  const setText = (el, text) => {
     if (el) el.textContent = text;
+  };
+
+  const formatDate = (iso) => (!iso ? '' : iso.replace('T', ' ').slice(0, 16));
+
+  function statusMeta(job) {
+    const status = job?.status || 'pending';
+    if (status === 'completed') {
+      return { label: '已完成', cls: 'inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-green-500/10 text-green-500' };
+    }
+    if (status === 'running') {
+      return { label: '生成中', cls: 'inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-primary/20 text-primary-dark animate-pulse' };
+    }
+    return { label: '待审核', cls: 'inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-amber-500/10 text-amber-500' };
   }
 
-  async function hydrate() {
-    try {
-      const ov = await api('/api/dashboard/overview');
+  function renderDonut(dist) {
+    const host = qs('.relative.w-44.h-44');
+    if (!host) return;
 
-      // Metrics cards: 4 cards with h3 numbers
-      const cards = qsa('div.grid > div').filter((d) => d.querySelector('h3') && d.querySelector('p.text-slate-400'));
-      const metricCards = cards.slice(0, 4);
-      if (metricCards[0]) setText(metricCards[0].querySelector('h3'), ov.generatedToday.toLocaleString());
-      if (metricCards[1]) setText(metricCards[1].querySelector('h3'), `${ov.totalDistributed.toLocaleString()}`);
-      if (metricCards[2]) setText(metricCards[2].querySelector('h3'), ov.avgEngagement.toLocaleString());
-      if (metricCards[3]) setText(metricCards[3].querySelector('h3'), `${(ov.efficiency * 100).toFixed(1)}%`);
+    let ring = host.querySelector('.stitch-donut');
+    if (!ring) {
+      ring = document.createElement('div');
+      ring.className = 'stitch-donut absolute inset-0 rounded-full pointer-events-none';
+      ring.style.zIndex = '1';
+      host.prepend(ring);
+    }
 
-      // Donut center "总分发量"
-      const donutTotal = qsa('p.text-2xl').find((p) => (p.nextElementSibling?.textContent || '').includes('总分发量'));
-      if (donutTotal) setText(donutTotal, `${ov.totalDistributed.toLocaleString()}`);
+    const total = (dist || []).reduce((s, d) => s + (d.cnt || 0), 0) || 1;
+    const top = (dist || []).slice(0, 3);
+    const colors = ['#d4a373', '#09b3ba', '#7c3aed', '#475569'];
+    let acc = 0;
+    const parts = top.map((d, i) => {
+      const pct = Math.max(0, Math.round(((d.cnt || 0) / total) * 100));
+      const from = acc;
+      acc += pct;
+      return `${colors[i]} ${from}% ${acc}%`;
+    });
+    const other = Math.max(0, 100 - acc);
+    parts.push(`${colors[3]} ${acc}% ${acc + other}%`);
 
-      // Distribution legend (best-effort): overwrite labels only
-      const legend = qsa('span.text-xs').filter((s) => /%/.test(s.textContent || ''));
-      const top = (ov.distribution || []).slice(0, 4);
-      const total = top.reduce((a, b) => a + (b.cnt || 0), 0) || 1;
-      for (let i = 0; i < Math.min(legend.length, top.length); i++) {
-        const pct = Math.round((top[i].cnt / total) * 100);
-        setText(legend[i], `${top[i].platform} (${pct}%)`);
+    ring.style.background = `conic-gradient(${parts.join(',')})`;
+    const thickness = 14;
+    const mask = `radial-gradient(closest-side, transparent calc(100% - ${thickness}px), #000 calc(100% - ${thickness}px))`;
+    ring.style.maskImage = mask;
+    ring.style.webkitMaskImage = mask;
+    ring.style.transform = 'rotate(-90deg)';
+
+    const center = host.querySelector('.absolute.inset-0');
+    if (center) center.style.zIndex = '2';
+  }
+
+  function renderLegend(dist) {
+    const labels = qsa('.mt-8 .text-sm');
+    const total = (dist || []).slice(0, 4).reduce((s, d) => s + (d.cnt || 0), 0) || 1;
+    labels.forEach((el, idx) => {
+      const item = dist?.[idx];
+      if (!item) return;
+      const pct = Math.round(((item.cnt || 0) / total) * 100);
+      setText(el, `${item.platform} (${pct}%)`);
+    });
+  }
+
+  function renderRecent(jobs) {
+    const rows = qsa('tbody tr');
+    rows.forEach((row, idx) => {
+      const job = jobs[idx];
+      if (!job) {
+        row.style.display = 'none';
+        return;
       }
-
-      // Donut chart: replace mock border-rotation with conic-gradient driven by backend
-      try {
-        const donutHost = qsa('div').find(
-          (d) => (d.className || '').includes('w-40') && (d.className || '').includes('h-40') && (d.className || '').includes('border-[16px]')
-        );
-        const ring = donutHost?.querySelector('div.absolute.inset-0');
-        if (donutHost && ring) {
-          const colors = ['#09b3ba', 'rgba(9,179,186,0.6)', 'rgba(9,179,186,0.4)', 'rgba(148,163,184,0.35)'];
-          const segs = (ov.distribution || []).slice(0, 3);
-          const all = (ov.distribution || []);
-          const sumAll = all.reduce((a, b) => a + (b.cnt || 0), 0) || 1;
-          const pctA = segs.map((s) => Math.max(0, Math.round((s.cnt / sumAll) * 100)));
-          const used = pctA.reduce((a, b) => a + b, 0);
-          const otherPct = Math.max(0, 100 - used);
-          const pct = [pctA[0] || 0, pctA[1] || 0, pctA[2] || 0, otherPct];
-
-          let acc = 0;
-          const parts = pct.map((p, i) => {
-            const from = acc;
-            acc += p;
-            return `${colors[i]} ${from}% ${acc}%`;
-          });
-
-          ring.className = ring.className; // keep original classes
-          ring.style.border = 'none';
-          ring.style.background = `conic-gradient(${parts.join(',')})`;
-          ring.style.transform = 'rotate(-90deg)'; // start at top
-          // Mask to donut thickness ~16px without altering DOM
-          const mask = 'radial-gradient(farthest-side, transparent calc(100% - 16px), #000 calc(100% - 16px))';
-          ring.style.webkitMaskImage = mask;
-          ring.style.maskImage = mask;
+      row.style.display = '';
+      const tds = qsa('td', row);
+      const nameSpan = row.querySelector('span.text-sm');
+      if (nameSpan) setText(nameSpan, job.name);
+      if (tds[1]) setText(tds[1], '内容生成');
+      if (tds[2]) {
+        const tag = tds[2].querySelector('span');
+        const meta = statusMeta(job);
+        if (tag) {
+          tag.className = meta.cls;
+          setText(tag, meta.label);
         }
-      } catch {
-        // ignore
       }
+      if (tds[3]) setText(tds[3], formatDate(job.created_at));
 
-      // Recent tasks table
-      const rows = qsa('tbody tr');
-      for (let i = 0; i < Math.min(rows.length, (ov.recentJobs || []).length); i++) {
-        const job = ov.recentJobs[i];
-        const tds = qsa('td', rows[i]);
-        if (tds[0]) {
-          const nameSpan = tds[0].querySelector('span.text-sm');
-          if (nameSpan) setText(nameSpan, job.name);
-        }
-        if (tds[1]) setText(tds[1], '内容生成');
-        if (tds[2]) {
-          const tag = tds[2].querySelector('span');
-          if (tag) {
-            const isCompleted = job.status === 'completed';
-            setText(tag, isCompleted ? '已完成' : job.status === 'running' ? '生成中' : '待审核');
-            tag.className = isCompleted
-              ? 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-500/10 text-green-500'
-              : job.status === 'running'
-                ? 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/20 text-primary'
-                : 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/10 text-amber-500';
-          }
-        }
-        if (tds[3]) setText(tds[3], job.created_at.replace('T', ' ').slice(0, 16));
-        rows[i].addEventListener('click', () => {
-          localStorage.setItem('stitch_last_job_id', job.id);
-          navigate('task-trace');
-        });
-        const more = rows[i].querySelector('button');
-        if (more) {
-          more.addEventListener('click', async (e) => {
-            e.stopPropagation();
+      row.onclick = () => {
+        localStorage.setItem('stitch_last_job_id', job.id);
+        navigate('task-trace');
+      };
+
+      const more = row.querySelector('button');
+      if (more) {
+        more.onclick = async (e) => {
+          e.stopPropagation();
+          try {
             await api('/api/analytics/events', {
               method: 'POST',
-              body: { name: 'action', path: location.pathname, platform: 'Web', status: 'SUCCESS', meta: { action: 'open_job_menu', job_id: job.id } },
-            }).catch(() => {});
-            toast?.(`任务：${job.id}`, 'info');
-          });
-        }
+              body: {
+                name: 'action',
+                path: location.pathname,
+                platform: 'Web',
+                status: 'SUCCESS',
+                meta: { action: 'open_job_menu', job_id: job.id },
+              },
+            });
+            toast?.(`任务 ${job.id} 已记录`, 'info');
+          } catch {
+            toast?.('记录操作失败', 'error');
+          }
+        };
       }
-    } catch {
-      toast?.('加载仪表盘数据失败：请先登录', 'error');
+    });
+  }
+
+  function renderOverview(ov) {
+    const metrics = qsa('.grid .text-4xl');
+    if (metrics[0]) setText(metrics[0], Number(ov.generatedToday || 0).toLocaleString());
+    if (metrics[1]) setText(metrics[1], Number(ov.totalDistributed || 0).toLocaleString());
+    if (metrics[2]) setText(metrics[2], Number(ov.avgEngagement || 0).toLocaleString());
+    if (metrics[3]) setText(metrics[3], `${((ov.efficiency || 0) * 100).toFixed(1)}%`);
+
+    const centerTotal = qs('.relative.w-44.h-44 p.text-3xl');
+    if (centerTotal) setText(centerTotal, Number(ov.totalDistributed || 0).toLocaleString());
+
+    renderLegend(ov.distribution || []);
+    renderDonut(ov.distribution || []);
+    renderRecent(ov.recentJobs || []);
+  }
+
+  async function loadOverview() {
+    try {
+      const ov = await api('/api/dashboard/overview');
+      renderOverview(ov);
+    } catch (err) {
+      console.error(err);
+      toast?.('加载仪表盘数据失败，请先登录', 'error');
     }
   }
 
   function updateTrendSvg(series) {
-    // Update the existing SVG path in the trend chart area
-    const svg = qsa('svg').find((s) => (s.getAttribute('viewBox') || '') === '0 0 100 40');
+    const svg = qsa('svg').find((s) => s.getAttribute('viewBox') === '0 0 100 40');
     if (!svg) return;
     const paths = qsa('path', svg);
     const line = paths[0];
     const area = paths[1];
     if (!line || !area) return;
-    const vals = (series || []).map((x) => x.cnt);
+
+    const vals = (series || []).map((x) => Number(x.cnt) || 0);
+    if (!vals.length) return;
     const max = Math.max(1, ...vals);
     const pts = vals.map((v, i) => {
       const x = (i / Math.max(1, vals.length - 1)) * 100;
-      const y = 35 - (v / max) * 25; // keep within chart
+      const y = 35 - (v / max) * 25;
       return { x, y };
     });
-    let d = `M${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
-    for (let i = 1; i < pts.length; i++) d += ` T${pts[i].x.toFixed(1)},${pts[i].y.toFixed(1)}`;
-    line.setAttribute('d', d.replace(' T', ' Q' + pts[0].x.toFixed(1) + ',' + pts[0].y.toFixed(1) + ' ')); // smooth-ish
-    // area
-    const a = `${d} L100,40 L0,40 Z`;
-    area.setAttribute('d', a);
+
+    let d = `M${pts[0].x.toFixed(2)},${pts[0].y.toFixed(2)}`;
+    for (let i = 1; i < pts.length; i++) {
+      const prev = pts[i - 1];
+      const cur = pts[i];
+      const cx = (prev.x + cur.x) / 2;
+      const cy = (prev.y + cur.y) / 2;
+      d += ` Q${prev.x.toFixed(2)},${prev.y.toFixed(2)} ${cx.toFixed(2)},${cy.toFixed(2)}`;
+    }
+    d += ` T${pts[pts.length - 1].x.toFixed(2)},${pts[pts.length - 1].y.toFixed(2)}`;
+
+    line.setAttribute('d', d);
+    area.setAttribute('d', `${d} L100,40 L0,40 Z`);
   }
 
-  async function hydrateTrend(days) {
+  async function loadTrend(days) {
     try {
       const res = await api(`/api/dashboard/trend?days=${days}`);
       updateTrendSvg(res.series || []);
     } catch {
-      // ignore
+      // ignore quietly
     }
   }
 
-  // Wire trend select
   const trendSelect = qsa('select').find((s) => qsa('option', s).some((o) => (o.textContent || '').includes('最近7天')));
   if (trendSelect) {
     trendSelect.addEventListener('change', () => {
       const label = trendSelect.value || trendSelect.selectedOptions?.[0]?.textContent || '';
       const days = label.includes('30') ? 30 : 7;
-      hydrateTrend(days);
+      loadTrend(days);
       api('/api/analytics/events', {
         method: 'POST',
         body: { name: 'action', path: location.pathname, platform: 'Web', status: 'SUCCESS', meta: { action: 'change_trend_days', days } },
       }).catch(() => {});
     });
-    // initial
-    hydrateTrend(7);
+    loadTrend(7);
   }
 
-  // Header search: real search API and show a compact toast
-  const search = document.querySelector('input[placeholder*="搜索任务"]');
-  if (search) {
+  const searchInput = document.querySelector('input[placeholder*="搜索"]');
+  if (searchInput) {
     let timer = null;
-    search.addEventListener('input', () => {
-      if (timer) clearTimeout(timer);
+    searchInput.addEventListener('input', () => {
+      clearTimeout(timer);
       timer = setTimeout(async () => {
-        const q = search.value.trim();
+        const q = searchInput.value.trim();
         if (!q) return;
         try {
           const res = await api(`/api/search?q=${encodeURIComponent(q)}`);
           const jobs = res.results?.jobs?.length || 0;
           const favs = res.results?.favorites?.length || 0;
-          toast?.(`搜索「${q}」：任务 ${jobs}，收藏 ${favs}`, 'success');
+          toast?.(`搜索「${q}」完成：任务 ${jobs} 条，收藏 ${favs} 条`, 'success');
         } catch {
-          toast?.('搜索失败：请先登录', 'error');
+          toast?.('搜索失败，请先登录', 'error');
         }
-      }, 250);
+      }, 300);
     });
   }
 
-  // Header buttons
-  const btns = qsa('header button');
-  const notify = btns.find((b) => b.querySelector('span')?.textContent?.includes('notifications'));
-  const settings = btns.find((b) => b.querySelector('span')?.textContent?.includes('settings'));
-  if (notify) notify.addEventListener('click', () => navigate('analytics'));
-  if (settings) settings.addEventListener('click', () => navigate('settings'));
+  const headerButtons = qsa('header button');
+  const notifyBtn = headerButtons.find((b) => b.querySelector('span')?.textContent === 'notifications');
+  const settingsBtn = headerButtons.find((b) => b.querySelector('span')?.textContent === 'settings');
+  if (notifyBtn) notifyBtn.addEventListener('click', () => navigate('analytics'));
+  if (settingsBtn) settingsBtn.addEventListener('click', () => navigate('settings'));
 
-  // "查看全部" recent tasks
-  const viewAll = qsa('button').find((b) => (b.textContent || '').includes('查看全部'));
-  if (viewAll) viewAll.addEventListener('click', () => navigate('tasks-archive'));
+  const viewAllBtn = qsa('button').find((b) => (b.textContent || '').includes('查看全部'));
+  if (viewAllBtn) viewAllBtn.addEventListener('click', () => navigate('tasks-archive'));
 
-  hydrate();
-})();
-
+  loadOverview();
+})(); 

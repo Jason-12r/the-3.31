@@ -134,5 +134,99 @@
   const pwInput = $('#login-password');
   if (idInput && !idInput.value) idInput.value = 'demo';
   if (pwInput && !pwInput.value) pwInput.value = 'demo123456';
+
+  /**
+   * 计算密码强度评分（1-4）
+   * - 基于密码长度（0-3分）
+   * - 基于字符类型多样性（0-4分：小写、大写、数字、特殊字符）
+   * - 返回 1-4 的强度等级
+   */
+  function scorePassword(pwd) {
+    if (!pwd) return 0;
+    
+    // 长度分数：每3个字符1分，最多3分
+    const lengthScore = Math.min(3, Math.floor(pwd.length / 3));
+    
+    // 字符类型分数：根据包含的字符类型计算（最多4分）
+    const hasLower = /[a-z]/.test(pwd);
+    const hasUpper = /[A-Z]/.test(pwd);
+    const hasNumber = /[0-9]/.test(pwd);
+    const hasSpecial = /[^A-Za-z0-9]/.test(pwd);
+    const typeScore = [hasLower, hasUpper, hasNumber, hasSpecial].filter(Boolean).length;
+    
+    // 总分 = 长度分 + 类型分，映射到 1-4 的等级
+    const totalScore = lengthScore + typeScore;
+    return Math.min(4, Math.max(1, Math.ceil(totalScore / 2)));
+  }
+
+  /**
+   * 实时更新密码强度显示
+   */
+  function updatePasswordStrength() {
+    const pwdInput = $('#register-password');
+    const bars = document.querySelectorAll('#pwd-strength-bars div');
+    const text = $('#pwd-strength-text');
+    
+    if (!pwdInput || !bars.length || !text) return;
+    
+    const pwd = pwdInput.value;
+    const level = scorePassword(pwd);
+    
+    // 强度标签和配色方案
+    const labels = ['弱', '一般', '良好', '强'];
+    const colors = [
+      'rgba(239,68,68,0.6)',            // 弱 - 红色
+      'rgba(245,158,11,0.6)',           // 一般 - 黄色
+      'rgba(34,197,94,0.6)',            // 良好 - 绿色
+      'linear-gradient(90deg,#34c759,#00d4ff)' // 强 - 青绿色渐变
+    ];
+    
+    // 更新进度条
+    bars.forEach((bar, idx) => {
+      if (idx < level) {
+        bar.style.background = colors[level - 1];
+        bar.style.boxShadow = level === 4 ? '0 0 6px rgba(52, 199, 89, 0.4)' : 'none';
+      } else {
+        bar.style.background = 'rgba(255,255,255,0.08)';
+        bar.style.boxShadow = 'none';
+      }
+    });
+    
+    // 更新文字提示和颜色
+    if (pwd) {
+      text.textContent = `强度：${labels[level - 1]}`;
+      text.style.color = [
+        'rgba(239,68,68,0.8)',
+        'rgba(245,158,11,0.8)',
+        'rgba(34,197,94,0.8)',
+        'rgba(52,199,89,0.8)'
+      ][level - 1];
+    } else {
+      text.textContent = '强度：未输入';
+      text.style.color = '#6b7280';
+    }
+  }
+
+  /**
+   * 初始化密码强度检测
+   * 为注册密码输入框绑定实时监听事件
+   */
+  function initPasswordStrengthDetection() {
+    const regPassword = $('#register-password');
+    if (regPassword) {
+      // 初始更新
+      updatePasswordStrength();
+      // 实时监听输入
+      on(regPassword, 'input', updatePasswordStrength);
+      on(regPassword, 'change', updatePasswordStrength);
+    }
+  }
+
+  // 在 DOM 就绪时初始化密码强度检测
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initPasswordStrengthDetection);
+  } else {
+    initPasswordStrengthDetection();
+  }
 })();
 

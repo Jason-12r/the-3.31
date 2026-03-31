@@ -1,20 +1,19 @@
 (function () {
-  const { api, toast, navigate } = window.Stitch || {};
+  const { api, toast } = window.Stitch || {};
   if (!api) return;
 
-  function qsa(sel, root = document) {
-    return Array.from(root.querySelectorAll(sel));
-  }
-  function setText(el, v) {
+  const qsa = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const qs = (sel, root = document) => root.querySelector(sel);
+  const setText = (el, v) => {
     if (el) el.textContent = v;
-  }
+  };
 
-  // top buttons
-  const regen = Array.from(document.querySelectorAll('button')).find((b) => (b.textContent || '').includes('重新生成'));
-  const exportAudit = Array.from(document.querySelectorAll('button')).find((b) => (b.textContent || '').includes('导出审计报告'));
-  const viewLogs = Array.from(document.querySelectorAll('button')).find((b) => (b.textContent || '').includes('查看完整执行日志'));
-  const copyBtn = qsa('button').find((b) => b.title === '复制文本');
-  const fullscreenBtn = qsa('button').find((b) => b.title === '全屏预览');
+  // Top buttons (use data-action to avoid文字乱码)
+  const regen = document.querySelector('[data-action="regen"]');
+  const exportAudit = document.querySelector('[data-action="export-audit"]');
+  const viewLogs = document.querySelector('[data-action="view-logs"]');
+  const copyBtn = document.querySelector('[data-action="copy-text"]');
+  const fullscreenBtn = document.querySelector('[data-action="fullscreen"]');
 
   function download(name, content, type = 'application/json') {
     const blob = new Blob([content], { type });
@@ -48,77 +47,88 @@
     document.body.appendChild(overlay);
   }
 
-  async function loadJob() {
-    const id = localStorage.getItem('stitch_last_job_id');
-    if (!id) return null;
-    try {
-      const res = await api(`/api/jobs/${id}`);
-      return res.job;
-    } catch {
-      return null;
+  function renderJob(job) {
+    setText(document.querySelector('[data-bind="job-id"]'), `ID: ${String(job.id || '').replace(/^job_/, 'TASK-').toUpperCase()}`);
+    const statusEl = document.querySelector('[data-bind="status"]');
+    const status = (job.status || '').toUpperCase();
+    if (statusEl) {
+      setText(statusEl, status || 'UNKNOWN');
+      const color =
+        status === 'COMPLETED'
+          ? 'bg-emerald-500'
+          : status === 'RUNNING'
+            ? 'bg-amber-500'
+            : 'bg-rose-500';
+      statusEl.className = `px-2 py-1 rounded ${color} text-white text-[10px] font-bold tracking-wider`;
     }
-  }
+    const duration = job.output?.duration_ms || (job.updated_at && job.created_at ? new Date(job.updated_at) - new Date(job.created_at) : 0);
+    const seconds = Math.max(0, Math.floor(duration / 1000));
+    setText(document.querySelector('[data-bind="duration"]'), seconds ? `${Math.floor(seconds / 60)}m ${seconds % 60}s` : '--');
+    setText(document.querySelector('[data-bind="start-time"]'), (job.created_at || '').replace('T', ' ').slice(0, 19));
+    setText(document.querySelector('[data-bind="models"]'), job.output?.model || 'GPT-4o / Claude 3.5');
+    setText(document.querySelector('[data-bind="goal"]'), job.input?.goal || job.input?.note || '暂无任务目标');
 
-  loadJob().then((job) => {
-    if (!job) return toast?.('未找到最近任务：请先在工作台生成一次任务', 'info');
-
-    // Fill left status card ID
-    const idSpan = qsa('span').find((s) => (s.textContent || '').includes('ID: TASK-'));
-    if (idSpan) setText(idSpan, `ID: ${job.id.replace(/^job_/, 'TASK-').toUpperCase()}`);
-
-    // Fill "输入参数回顾" from job.input
-    const input = job.input || {};
-    const goalP = qsa('p').find((p) => (p.textContent || '').includes('分析 2024Q3'));
-    if (goalP && (input.note || input.goods || input.goal)) {
-      setText(goalP, input.note || `${input.goods || '内容生成'}：${input.goal || ''}`.trim());
-    }
-
-    // Final output preview: use job.output.drafts[0].content as body if present
+    // Final output preview
     const article = document.querySelector('article');
-    if (article && job.output?.drafts?.[0]?.content) {
+    if (article && job.output?.drafts?.length) {
       const p = article.querySelector('p');
-      if (p) setText(p, job.output.drafts[0].content);
+      if (p) setText(p, job.output.drafts[0].content || '');
     }
 
-    if (exportAudit) exportAudit.addEventListener('click', () => {
-      download('audit-report.json', JSON.stringify({ job }, null, 2));
-      toast?.('已导出审计报告', 'success');
-    });
+    // Actions
+    if (viewLogs) viewLogs.onclick = () => openLogOverlay(job.output?.logs || []);
+    if (exportAudit) {
+      exportAudit.onclick = () => {
+        download('audit-report.json', JSON.stringify({ job }, null, 2));
+        toast?.('已导出审计报告', 'success');
+      };
+    }
     if (regen) {
-      regen.addEventListener('click', async () => {
+      regen.onclick = async () => {
         try {
           const res = await api(`/api/jobs/${job.id}/regenerate`, { method: 'POST' });
           localStorage.setItem('stitch_last_job_id', res.id);
           toast?.('已重新生成并刷新当前任务', 'success');
-          location.reload();
+          fetchJob(res.id);
         } catch {
           toast?.('重新生成失败：请先登录', 'error');
         }
-      });
+      };
     }
-
-    if (viewLogs) {
-      viewLogs.addEventListener('click', () => {
-        const lines = job.output?.logs || [];
-        openLogOverlay(lines);
-      });
-    }
-
     if (copyBtn) {
-      copyBtn.addEventListener('click', async () => {
+      copyBtn.onclick = async () => {
         const text = (article?.innerText || '').trim();
         await navigator.clipboard?.writeText(text).catch(() => {});
         toast?.('已复制文本', 'success');
-      });
+      };
     }
     if (fullscreenBtn) {
-      fullscreenBtn.addEventListener('click', () => {
+      fullscreenBtn.onclick = () => {
         const w = window.open('', '_blank', 'noopener,noreferrer');
         if (!w) return toast?.('无法打开新窗口', 'error');
         w.document.write(`<pre style="white-space:pre-wrap;font-family:ui-monospace,Menlo,Consolas,monospace;padding:16px;">${(article?.innerText || '').replace(/</g, '&lt;')}</pre>`);
         w.document.close();
-      });
+      };
     }
-  });
-})();
+  }
 
+  let pollTimer = null;
+  async function fetchJob(forceId) {
+    const id = forceId || localStorage.getItem('stitch_last_job_id');
+    if (!id) return toast?.('未找到最近任务：请先在工作台生成一次任务', 'info');
+    try {
+      const res = await api(`/api/jobs/${id}`);
+      const job = res.job;
+      renderJob(job);
+      const status = (job.status || '').toUpperCase();
+      if (!['COMPLETED', 'FAILED', 'CANCELLED'].includes(status)) {
+        clearTimeout(pollTimer);
+        pollTimer = setTimeout(() => fetchJob(id), 4000);
+      }
+    } catch {
+      toast?.('加载任务详情失败：请先登录', 'error');
+    }
+  }
+
+  fetchJob();
+})();

@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 
 <html lang="zh-CN"><head>
 <meta charset="utf-8"/>
@@ -15,7 +15,7 @@
       theme: {
         extend: {
           colors: {
-            primary: '#09b3ba',
+            primary: '#d4a373',
             dark: '#121212',
             surface: '#1e1e1e',
             border: '#333333'
@@ -49,19 +49,19 @@
       border-radius: 10px;
     }
     ::-webkit-scrollbar-thumb:hover {
-      background: #09b3ba;
+      background: #d4a373;
     }
 
     /* Ant Design inspired Steps style */
     .step-item.active .step-icon {
-      background-color: #09b3ba;
-      border-color: #09b3ba;
+      background-color: #d4a373;
+      border-color: #d4a373;
       color: white;
     }
     .step-item.completed .step-icon {
       background-color: transparent;
-      border-color: #09b3ba;
-      color: #09b3ba;
+      border-color: #d4a373;
+      color: #d4a373;
     }
     .step-line {
       height: 2px;
@@ -70,7 +70,7 @@
       margin: 0 1rem;
     }
     .step-line.completed {
-      background-color: #09b3ba;
+      background-color: #d4a373;
     }
 
     /* Form Input overrides */
@@ -80,11 +80,16 @@
       color: #fff !important;
     }
     input:focus, select:focus, textarea:focus {
-      border-color: #09b3ba !important;
-      ring: 1px solid #09b3ba !important;
+      border-color: #d4a373 !important;
+      ring: 1px solid #d4a373 !important;
       outline: none;
     }
   </style>
+    <style>
+        .bg-gradient-radial {
+            background: radial-gradient(circle at top right, rgba(212,163,115,0.08) 0%, #0a0c10 80%);
+        }
+    </style>
 </head>
 <body class="min-h-screen p-4 md:p-8">
 <!-- BEGIN: MainContainer -->

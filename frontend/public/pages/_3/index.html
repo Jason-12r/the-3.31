@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 
 <html class="dark" lang="zh-CN"><head>
 <meta charset="utf-8"/>
@@ -13,9 +13,9 @@
             theme: {
                 extend: {
                     colors: {
-                        "primary": "#09b3ba",
+                        "primary": "#d4a373",
                         "background-light": "#f5f8f8",
-                        "background-dark": "#102222",
+                        "background-dark": "#0a0c10",
                         "surface-dark": "#1b2d2d",
                         "border-dark": "#2d4444",
                     },
@@ -34,12 +34,12 @@
     </script>
 <title>生成结果实验室</title>
 </head>
-<body class="bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 font-display min-h-screen">
+<body class="bg-background-light dark:bg-background-dark bg-gradient-radial text-slate-900 dark:text-slate-100 font-display min-h-screen">
 <!-- Top Navigation Bar -->
 <header class="sticky top-0 z-50 border-b border-border-dark bg-background-dark/80 backdrop-blur-md px-6 py-4">
 <div class="max-w-[1440px] mx-auto flex items-center justify-between">
 <div class="flex items-center gap-6">
-<a class="flex items-center gap-2 text-slate-400 hover:text-primary transition-colors" href="#">
+<a class="flex items-center gap-2 text-slate-400 hover:text-primary transition-colors" href="#" data-action="back">
 <span class="material-symbols-outlined">arrow_back</span>
 <span class="text-sm font-medium">返回</span>
 </a>
@@ -52,11 +52,11 @@
 </div>
 </div>
 <div class="flex items-center gap-3">
-<button class="flex items-center gap-2 px-4 py-2 bg-surface-dark border border-border-dark rounded-lg hover:bg-primary/10 transition-colors text-sm font-medium">
+<button class="flex items-center gap-2 px-4 py-2 bg-surface-dark border border-border-dark rounded-lg hover:bg-primary/10 transition-colors text-sm font-medium" data-action="share">
 <span class="material-symbols-outlined text-lg">share</span>
 <span>分享结果</span>
 </button>
-<button class="flex items-center gap-2 px-4 py-2 bg-primary text-background-dark rounded-lg hover:opacity-90 transition-opacity text-sm font-bold">
+<button class="flex items-center gap-2 px-4 py-2 bg-primary text-background-dark rounded-lg hover:opacity-90 transition-opacity text-sm font-bold" data-action="export">
 <span class="material-symbols-outlined text-lg">download</span>
 <span>导出方案</span>
 </button>
@@ -68,10 +68,10 @@
 <section class="col-span-12 lg:col-span-4 flex flex-col gap-6">
 <div class="bg-surface-dark border border-border-dark rounded-xl overflow-hidden">
 <div class="flex border-b border-border-dark overflow-x-auto no-scrollbar">
-<button class="flex-1 px-4 py-4 text-sm font-bold border-b-2 border-primary text-primary whitespace-nowrap">种草版</button>
-<button class="flex-1 px-4 py-4 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap">促销版</button>
-<button class="flex-1 px-4 py-4 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap">老板口吻</button>
-<button class="flex-1 px-4 py-4 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap">官方口吻</button>
+<button class="flex-1 px-4 py-4 text-sm font-bold border-b-2 border-primary text-primary whitespace-nowrap" data-tab-index="0">种草版</button>
+<button class="flex-1 px-4 py-4 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap" data-tab-index="1">促销版</button>
+<button class="flex-1 px-4 py-4 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap" data-tab-index="2">老板口吻</button>
+<button class="flex-1 px-4 py-4 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap" data-tab-index="3">官方口吻</button>
 </div>
 <div class="p-6 space-y-4">
 <div class="aspect-[4/3] w-full rounded-lg bg-background-dark relative overflow-hidden group">
@@ -79,21 +79,21 @@
 <div class="absolute inset-0 bg-gradient-to-t from-background-dark/80 to-transparent"></div>
 </div>
 <div class="space-y-3">
-<h3 class="text-lg font-bold text-primary">被问爆了！年度最值得入手的黑科技 🚀</h3>
-<p class="text-slate-300 leading-relaxed text-sm">
+<h3 class="text-lg font-bold text-primary" data-role="draft-title">被问爆了！年度最值得入手的黑科技 🚀</h3>
+<p class="text-slate-300 leading-relaxed text-sm" data-role="draft-body">
                             家人们谁懂啊！最近入手的这个神仙好物真的太绝了。不仅外观长在我的审美点上，功能更是直接拉满。平时办公、娱乐两不误，简直是提升幸福感的小能手。#好物推荐 #黑科技 #生活美学
                         </p>
 </div>
 <div class="flex items-center justify-between pt-4 border-t border-border-dark">
 <div class="flex gap-2">
-<button class="p-2 rounded-full bg-background-dark text-slate-400 hover:text-red-400 transition-colors">
+<button class="p-2 rounded-full bg-background-dark text-slate-400 hover:text-red-400 transition-colors" data-action="like">
 <span class="material-symbols-outlined">favorite</span>
 </button>
-<button class="p-2 rounded-full bg-background-dark text-slate-400 hover:text-primary transition-colors">
+<button class="p-2 rounded-full bg-background-dark text-slate-400 hover:text-primary transition-colors" data-action="copy">
 <span class="material-symbols-outlined">content_copy</span>
 </button>
 </div>
-<button class="text-primary text-sm font-bold hover:underline">编辑文案</button>
+<button class="text-primary text-sm font-bold hover:underline" data-action="edit">编辑文案</button>
 </div>
 </div>
 </div>
@@ -158,7 +158,7 @@
 <div class="bg-surface-dark border border-border-dark rounded-xl p-5">
 <div class="flex items-center justify-between mb-4">
 <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Video Script (Shorts)</span>
-<button class="text-primary text-xs hover:underline">全屏查看</button>
+<button class="text-primary text-xs hover:underline" data-action="video-fullscreen">全屏查看</button>
 </div>
 <div class="space-y-4">
 <div class="flex gap-4 border-l-2 border-primary/30 pl-4">
@@ -228,7 +228,7 @@
 <h5 class="font-bold">流量包助推</h5>
 <p class="text-xs text-slate-500 mt-1">一键投放到精准受众群体</p>
 </div>
-<button class="w-full mt-2 py-2 bg-primary/10 border border-primary/40 text-primary text-xs font-bold rounded-lg hover:bg-primary/20 transition-colors">
+<button class="w-full mt-2 py-2 bg-primary/10 border border-primary/40 text-primary text-xs font-bold rounded-lg hover:bg-primary/20 transition-colors" data-action="learn-more">
                         了解详情
                     </button>
 </div>
@@ -251,11 +251,11 @@
 <div class="flex flex-col items-center md:items-end gap-4">
 <p class="text-sm font-medium">该方案对你有帮助吗？</p>
 <div class="flex gap-3">
-<button class="flex items-center gap-2 px-6 py-2 bg-surface-dark border border-border-dark rounded-full hover:border-primary transition-all group">
+<button class="flex items-center gap-2 px-6 py-2 bg-surface-dark border border-border-dark rounded-full hover:border-primary transition-all group" data-action="feedback-up">
 <span class="material-symbols-outlined text-lg group-hover:text-primary transition-colors">thumb_up</span>
 <span class="text-sm">有用</span>
 </button>
-<button class="flex items-center gap-2 px-6 py-2 bg-surface-dark border border-border-dark rounded-full hover:border-red-400 transition-all group">
+<button class="flex items-center gap-2 px-6 py-2 bg-surface-dark border border-border-dark rounded-full hover:border-red-400 transition-all group" data-action="feedback-down">
 <span class="material-symbols-outlined text-lg group-hover:text-red-400 transition-colors">thumb_down</span>
 <span class="text-sm">待改进</span>
 </button>

@@ -5,11 +5,14 @@
     "backend",
     "frontend"
   ],
-  "scripts": {
-    "dev": "npm run dev -w backend & npm run dev -w frontend",
+    "scripts": {
+    "dev": "npm run dev -w backend & npm run dev:frontend:all",
     "dev:backend": "npm run dev -w backend",
     "dev:frontend": "npm run dev -w frontend",
+    "dev:frontend:styles": "npm run dev:styles -w frontend",
+    "dev:frontend:all": "npm run dev:styles -w frontend & npm run dev -w frontend",
     "sync:pages": "npm run sync:pages -w frontend",
-    "seed": "npm run seed -w backend"
+    "seed": "npm run seed -w backend",
+    "notify:done": "powershell -NoLogo -ExecutionPolicy Bypass -File ./scripts/notify-complete.ps1"
   }
 }

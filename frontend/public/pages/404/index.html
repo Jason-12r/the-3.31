@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 
 <html lang="zh-CN"><head>
 <meta charset="utf-8"/>
@@ -16,7 +16,7 @@
       theme: {
         extend: {
           colors: {
-            primary: '#09b3ba',
+            primary: '#d4a373',
             darkBg: '#0a0f12',
             surface: '#121d21',
           },
@@ -43,7 +43,7 @@
 
     /* Subtle glow effect for the primary elements */
     .glow-effect {
-      text-shadow: 0 0 15px rgba(9, 179, 186, 0.4);
+      text-shadow: 0 0 15px rgba(212, 163, 115, 0.4);
     }
 
     /* Floating animation for the 404 text */
@@ -142,7 +142,7 @@
         if (this.y < 0 || this.y > canvas.height) this.speedY *= -1;
       }
       draw() {
-        ctx.fillStyle = `rgba(9, 179, 186, ${this.opacity})`;
+        ctx.fillStyle = `rgba(212, 163, 115, ${this.opacity})`;
         ctx.beginPath();
         ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
         ctx.fill();

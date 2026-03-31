@@ -1,11 +1,16 @@
-import express from 'express';
+﻿import express from 'express';
 import cors from 'cors';
 import { nanoid } from 'nanoid';
 import { z } from 'zod';
+import dotenv from 'dotenv';
 import { openDb, migrate } from './db.mjs';
-import { authMiddleware, hashPassword, signToken, verifyPassword } from './auth.mjs';
+import { authMiddleware, hashPassword, signToken, verifyPassword, getOAuthConfig, handleGitHubCallback, handleQQMailCallback } from './auth.mjs';
+import { runStrategyAgent, runContentAgent, runPlatformAgent, runGrowthAgent, runOptimizationAgent, AGENT_MODELS } from './ai-service.mjs';
 
-const PORT = Number(process.env.PORT || 5174);
+// 加载环境变量
+dotenv.config();
+
+const PORT = Number(process.env.PORT || 12347);
 const app = express();
 const db = openDb();
 migrate(db);
@@ -73,7 +78,94 @@ function diffLines(base, draft) {
   return out;
 }
 
+// Demo bootstrap so前端默认账号可用
+const DEMO_USER = { id: 'usr_demo', username: 'demo', email: 'demo@stitch.local', password: 'demo123456' };
+function ensureDemoUser() {
+  const row = db.prepare('SELECT id FROM users WHERE id = ?').get(DEMO_USER.id);
+  if (row) return;
+  const now = new Date().toISOString();
+  db.prepare('INSERT INTO users (id, email, username, password_hash, created_at) VALUES (?, ?, ?, ?, ?)').run(
+    DEMO_USER.id,
+    DEMO_USER.email,
+    DEMO_USER.username,
+    hashPassword(DEMO_USER.password),
+    now
+  );
+}
+ensureDemoUser();
+
 app.get('/health', (_req, res) => res.json({ ok: true }));
+
+// --- OAuth --- 
+app.get('/api/auth/config', (_req, res) => {
+  return res.json(getOAuthConfig());
+});
+
+app.get('/api/auth/callback/github', async (req, res) => {
+  const { code, state } = req.query;
+  if (!code) return res.status(400).json({ error: 'MISSING_CODE' });
+  
+  try {
+    const result = await handleGitHubCallback(code, db);
+    // 返回一个 HTML 页面，用于关闭窗口并通知父窗口登录成功
+    return res.send(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>GitHub 登录成功</title>
+        <script>
+          // 通知父窗口登录成功
+          window.opener.postMessage({
+            type: 'OAUTH_SUCCESS',
+            token: '${result.token}',
+            user: ${JSON.stringify(result.user)}
+          }, '*');
+          // 关闭当前窗口
+          window.close();
+        </script>
+      </head>
+      <body>
+        <h1>登录成功，正在关闭窗口...</h1>
+      </body>
+      </html>
+    `);
+  } catch (error) {
+    return res.status(500).json({ error: 'OAUTH_FAILED', message: error.message });
+  }
+});
+
+app.get('/api/auth/callback/qqmail', async (req, res) => {
+  const { code, state } = req.query;
+  if (!code) return res.status(400).json({ error: 'MISSING_CODE' });
+  
+  try {
+    const result = await handleQQMailCallback(code, db);
+    // 返回一个 HTML 页面，用于关闭窗口并通知父窗口登录成功
+    return res.send(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>QQ邮箱 登录成功</title>
+        <script>
+          // 通知父窗口登录成功
+          window.opener.postMessage({
+            type: 'OAUTH_SUCCESS',
+            token: '${result.token}',
+            user: ${JSON.stringify(result.user)}
+          }, '*');
+          // 关闭当前窗口
+          window.close();
+        </script>
+      </head>
+      <body>
+        <h1>登录成功，正在关闭窗口...</h1>
+      </body>
+      </html>
+    `);
+  } catch (error) {
+    return res.status(500).json({ error: 'OAUTH_FAILED', message: error.message });
+  }
+});
 
 // --- Auth ---
 app.post('/api/auth/register', (req, res) => {
@@ -160,7 +252,7 @@ app.get('/api/legal/terms', (_req, res) => {
     title: '服务条款',
     updated_at: '2026-03-17',
     content:
-      '本系统为演示环境。您在此产生的数据仅用于本地演示与功能验证。\n\n- 禁止用于生产环境\n- 不保证可用性与数据持久\n- 如需商用请联系管理员\n',
+      '本系统为演示环境。您在此生成的数据仅用于本地演示与功能验证。\n\n- 禁止用于生产环境\n- 不保证可用性与数据持久\n- 如需商用请联系管理员\n',
   });
 });
 
@@ -186,18 +278,18 @@ app.get('/api/docs', requireAuth, (_req, res) => {
       {
         id: 'quickstart',
         heading: '快速开始',
-        body: '1) 登录 demo/demo123456\n2) 工作台创建任务\n3) 结果实验室查看/编辑/导出\n4) 资产库收藏与分类\n',
+        body: '1) 登录 demo/demo123456\n2) 工作台创建新任务\n3) 结果验证/查看 编辑/导出\n4) 成果库收藏与分类\n',
       },
       {
         id: 'api',
-        heading: 'API 说明（节选）',
+        heading: 'API 说明（可选）',
         body:
-          '- /api/jobs：创建与查询任务\n- /api/favorites：收藏 CRUD\n- /api/templates：Prompt 模板与版本\n- /api/analytics/*：埋点与分析\n',
+          '- /api/jobs: 创建与查询任务\n- /api/favorites: 收藏 CRUD\n- /api/templates: Prompt 模板与克隆\n- /api/analytics/*: 埋点与分析\n',
       },
       {
         id: 'data',
         heading: '数据与重置',
-        body: '数据默认保存在 backend/data/app.sqlite。执行 seed 可重置演示数据。',
+        body: '数据默认存储在 backend/data/app.sqlite。执行 seed 可重置演示数据。',
       },
     ],
   });
@@ -217,8 +309,8 @@ app.get('/api/notifications', requireAuth, (req, res) => {
     } catch {
       meta = {};
     }
-    const title = r.name === 'auth_login' ? '登录成功' : r.name === 'page_view' ? '页面访问' : '用户操作';
-    const body = `${r.name} · ${r.status} · ${r.path}`;
+    const title = r.name === 'auth_login' ? '鐧诲綍鎴愬姛' : r.name === 'page_view' ? '椤甸潰璁块棶' : '鐢ㄦ埛鎿嶄綔';
+    const body = `${r.name} 路 ${r.status} 路 ${r.path}`;
     return { id: r.id, title, body, meta, created_at: r.created_at };
   });
   return res.json({ items });
@@ -288,7 +380,7 @@ app.post('/api/abtests/run', requireAuth, (req, res) => {
   const started = Date.now();
   const results = parsed.data.models.map((m, idx) => {
     const tweak =
-      idx === 0 ? '（更严格结构）' : idx === 1 ? '（更自然语气）' : '（更精简要点）';
+      idx === 0 ? '(更结构化) ' : idx === 1 ? '(更自然语气) ' : '(更简洁要点) ';
     const output = `${tweak}\n${parsed.data.draft_content}`.slice(0, 12000);
     const tokens = estimateTokens(output);
     const ms = 650 + idx * 180;
@@ -394,12 +486,12 @@ app.get('/api/jobs/archive', requireAuth, (req, res) => {
 
   // derive fields required by _8 page without changing DB schema
   const owner = req.user.username || 'demo';
-  const priorities = ['紧急', '高', '中', '普通'];
+  const priorities = ['紧急', '高', '中', '低'];
   const priorityColors = {
-    紧急: { bg: 'red', text: 'red-400', border: 'red-500/20' },
-    高: { bg: 'yellow', text: 'yellow-400', border: 'yellow-500/20' },
-    中: { bg: 'slate', text: 'slate-400', border: 'slate-500/20' },
-    普通: { bg: 'blue', text: 'blue-400', border: 'blue-500/20' },
+    '紧急': { bg: 'red', text: 'red-400', border: 'red-500/20' },
+    '高': { bg: 'yellow', text: 'yellow-400', border: 'yellow-500/20' },
+    '中': { bg: 'slate', text: 'slate-400', border: 'slate-500/20' },
+    '低': { bg: 'green', text: 'green-400', border: 'green-500/20' },
   };
   const mapped = rows.map((r) => {
     const h = Array.from(r.id).reduce((a, ch) => a + ch.charCodeAt(0), 0);
@@ -577,6 +669,10 @@ app.post('/api/jobs', requireAuth, (req, res) => {
   db.prepare(
     'INSERT INTO jobs (id, user_id, name, status, input_json, output_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
   ).run(id, req.user.id, parsed.data.name, 'running', JSON.stringify(parsed.data.input), null, now, now);
+  
+  // Immediately respond to client with job info
+  res.json({ id, name: parsed.data.name, status: 'running', created_at: now });
+  
   // Multi-agent pipeline (deterministic demo, but fully persisted + queryable)
   const input = parsed.data.input || {};
   const merchant = String(input.merchant || '').trim();
@@ -589,131 +685,305 @@ app.post('/api/jobs', requireAuth, (req, res) => {
   const note = String(input.note || '').trim();
 
   const startedAt = Date.now();
-  const runAgent = (agent, inObj, outObj) => {
-    const t0 = Date.now();
-    const t1 = t0 + 120 + Math.floor(Math.random() * 120); // deterministic-ish enough for demo
+  // Async AI-powered Multi-agent pipeline with real AI
+
+  // 实时追加日志到任务
+  const appendLogToJob = (logLine) => {
+    const row = db.prepare('SELECT output_json FROM jobs WHERE id = ?').get(id);
+    let output = {};
+    if (row && row.output_json) {
+      output = JSON.parse(row.output_json);
+    }
+    if (!Array.isArray(output.logs)) {
+      output.logs = [];
+    }
+    const timestamp = new Date().toISOString();
+    output.logs.push(`[${timestamp}] ${logLine}`);
+    db.prepare('UPDATE jobs SET output_json = ?, updated_at = ? WHERE id = ?')
+      .run(JSON.stringify(output), new Date().toISOString(), id);
+  };
+
+  const recordAgentRun = (agent, inputJson, outputJson, status) => {
+    const t0 = startedAt;
+    const t1 = Date.now();
     db.prepare(
       'INSERT INTO agent_runs (id, user_id, job_id, agent, input_json, output_json, started_at, finished_at, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
     ).run(
-      `ar_${nanoid(12)}`,
+      'ar_' + nanoid(12),
       req.user.id,
       id,
       agent,
-      JSON.stringify(inObj || {}),
-      JSON.stringify(outObj || {}),
+      JSON.stringify(inputJson || {}),
+      JSON.stringify(outputJson || {}),
       new Date(t0).toISOString(),
       new Date(t1).toISOString(),
-      'SUCCESS'
+      status
     );
-    return { started_at: new Date(t0).toISOString(), finished_at: new Date(t1).toISOString(), output: outObj };
   };
 
-  const strategy = runAgent(
-    'StrategyAgent',
-    { merchant, goods, campaign, audience, goal, note },
-    {
-      goal_breakdown: [
-        goal || '拉新',
-        '促活',
-        '转化',
-        '复购',
-      ].slice(0, 3),
-      selling_points: [
-        `围绕「${goods || '新品'}」提炼 3 个高频卖点`,
-        `结合「${audience || '目标人群'}」的痛点与场景`,
-        `用「${style || '自然'}」语气降低广告感`,
-      ],
-      strategy_summary: `本次以「${goal || '拉新'}」为主目标，建议先做预热→主推→复购提醒三段节奏，并在文案中加入私域承接动作（加企微/进群）。`,
-      cadence: ['预热（T-3）', '爆发（T-0）', '复购（T+3）'],
-    }
-  );
+  (async () => {
+    try {
+      appendLogToJob('🚀 开始多智能体协同流程...');
 
-  const content = runAgent(
-    'ContentGenerationAgent',
-    { style, note, selling_points: strategy.output.selling_points },
-    {
-      versions: {
-        standard: `【${goods || '新品'}】${style ? `（${style}）` : ''}\n${note ? `\n${note}\n` : ''}核心卖点：\n- ${strategy.output.selling_points.join('\n- ')}\n\n评论区回复「想要」领取福利/链接。`,
-        promo: `限时活动：${campaign || '本周福利'}\n到手更划算，库存有限，先到先得。\n\n私域福利：加企微/进群可领专属券。`,
-        seed: `最近真的被问爆：${goods || '这个新品'}到底值不值？\n我先说结论：适合${audience || '多数人'}，重点是「${strategy.output.selling_points[0]}」。`,
-        boss: `我这次就想把${goods || '新品'}做成爆款。\n你们照这个节奏发：预热→主推→复购，私域一定要承接住。`,
-      },
-    }
-  );
+      // 1. Strategy Agent
+      let strategy;
+      const strat_start = Date.now();
+      try {
+        appendLogToJob('📍 阶段 1/5: 启动 StrategyAgent (策略规划智能体)...');
+        const strategyInput = { merchant, goods, campaign, audience, goal, note };
+        const strategyResult = await runStrategyAgent(strategyInput);
+        if (strategyResult.success) {
+          appendLogToJob(`   ✅ 完成: 提炼出 ${(strategyResult.result?.selling_points || []).length} 个核心卖点`);
+        } else {
+          appendLogToJob(`   ⚠️  降级: AI 调用失败，使用默认策略 (${strategyResult.error?.substring(0, 50)}...)`);
+        }
+        recordAgentRun('StrategyAgent', strategyInput, strategyResult.result || strategyResult, strategyResult.success ? 'SUCCESS' : 'ERROR');
+        const strat_end = Date.now();
+        strategy = {
+          started_at: new Date(strat_start).toISOString(),
+          finished_at: new Date(strat_end).toISOString(),
+          output: strategyResult.success ? strategyResult.result : {
+            goal_breakdown: [goal || '拉新', '促活', '转化'].slice(0, 3),
+            selling_points: ['聚焦' + (goods || '新品') + '亮点', '结合' + (audience || '目标人群') + '痛点'],
+            strategy_summary: '本次以' + (goal || '拉新') + '为目标',
+            cadence: ['预热（D-3）', '发布（D-0）', '复购（D+3）'],
+          }
+        };
+      } catch (err) {
+        appendLogToJob(`   ❌ 错误: StrategyAgent 异常 - ${err.message?.substring(0, 60)}`);
+        const strat_end = Date.now();
+        strategy = {
+          started_at: new Date(strat_start).toISOString(),
+          finished_at: new Date(strat_end).toISOString(),
+          output: {
+            goal_breakdown: [goal || '拉新', '促活', '转化'].slice(0, 3),
+            selling_points: ['聚焦' + (goods || '新品') + '亮点'],
+            strategy_summary: '本次以' + (goal || '拉新') + '为目标',
+            cadence: ['预热（D-3）', '发布（D-0）'],
+          }
+        };
+      }
 
-  const adapt = runAgent(
-    'PlatformAdaptationAgent',
-    { platforms, base: content.output.versions },
-    {
-      drafts: [
-        {
-          platform: '小红书',
-          version: 'v1',
-          tokens: estimateTokens(content.output.versions.seed),
-          content: `标题：${goods || '新品'}｜${strategy.output.selling_points[1]}\n\n${content.output.versions.seed}\n\n#新品 #种草 #${merchant || '店铺'}`,
+      // 2. Content Generation Agent
+      let content;
+      const content_start = Date.now();
+      try {
+        appendLogToJob('📍 阶段 2/5: 启动 ContentGenerationAgent (内容生成智能体)...');
+        const contentInput = { style, note, selling_points: strategy.output.selling_points, goods };
+        const contentResult = await runContentAgent(contentInput);
+        if (contentResult.success) {
+          appendLogToJob(`   ✅ 完成: 生成 ${Object.keys(contentResult.result?.versions || {}).length} 个文案版本`);
+        } else {
+          appendLogToJob(`   ⚠️  降级: 使用默认文案 (${contentResult.error?.substring(0, 50)}...)`);
+        }
+        recordAgentRun('ContentGenerationAgent', contentInput, contentResult.result || contentResult, contentResult.success ? 'SUCCESS' : 'ERROR');
+        const content_end = Date.now();
+        content = {
+          started_at: new Date(content_start).toISOString(),
+          finished_at: new Date(content_end).toISOString(),
+          output: contentResult.success ? contentResult.result : {
+            versions: {
+              standard: (goods || '新品') + ' - 核心卖点：' + ((strategy.output.selling_points || []).join(', ')),
+              concise: (goods || '新品') + ' | ' + ((strategy.output.selling_points || [])[0] || '新品热卖中'),
+              promo: '限时活动：' + (campaign || '本周福利') + ' - 手慢无！',
+              seed: '最近大家都在问' + (goods || '这个新品') + '怎么样...',
+            }
+          }
+        };
+      } catch (err) {
+        appendLogToJob(`   ❌ 错误: ContentGenerationAgent 异常 - ${err.message?.substring(0, 60)}`);
+        const content_end = Date.now();
+        content = {
+          started_at: new Date(content_start).toISOString(),
+          finished_at: new Date(content_end).toISOString(),
+          output: {
+            versions: {
+              standard: (goods || '新品') + ' 热卖中',
+              concise: '新品推荐',
+              promo: '限时优惠',
+              seed: '用户好评',
+            }
+          }
+        };
+      }
+
+      // 3. Platform Adaptation Agent
+      let adapt;
+      const adapt_start = Date.now();
+      try {
+        appendLogToJob('📍 阶段 3/5: 启动 PlatformAdaptationAgent (平台适配智能体)...');
+        const adaptInput = { platforms, base: content.output.versions, goods, selling_points: strategy.output.selling_points };
+        const adaptResult = await runPlatformAgent(adaptInput);
+        if (adaptResult.success) {
+          appendLogToJob(`   ✅ 完成: 适配 ${(adaptResult.result?.drafts || []).length} 个平台`);
+        } else {
+          appendLogToJob(`   ⚠️  降级: 使用默认平台适配 (${adaptResult.error?.substring(0, 50)}...)`);
+        }
+        recordAgentRun('PlatformAdaptationAgent', adaptInput, adaptResult.result || adaptResult, adaptResult.success ? 'SUCCESS' : 'ERROR');
+        const adapt_end = Date.now();
+        adapt = {
+          started_at: new Date(adapt_start).toISOString(),
+          finished_at: new Date(adapt_end).toISOString(),
+          output: adaptResult.success ? adaptResult.result : {
+            drafts: platforms.length > 0 ? platforms.map(p => ({
+              platform: p,
+              version: 'v1',
+              content: '【' + (goods || '新品') + '】' + ((strategy.output.selling_points || [])[0] || '推荐')
+            })) : [{
+              platform: '多平台',
+              version: 'v1',
+              content: (goods || '新品') + ' - 品质推荐'
+            }]
+          }
+        };
+      } catch (err) {
+        appendLogToJob(`   ❌ 错误: PlatformAdaptationAgent 异常 - ${err.message?.substring(0, 60)}`);
+        const adapt_end = Date.now();
+        adapt = {
+          started_at: new Date(adapt_start).toISOString(),
+          finished_at: new Date(adapt_end).toISOString(),
+          output: {
+            drafts: [{
+              platform: '多平台',
+              version: 'v1',
+              content: goods || '新品'
+            }]
+          }
+        };
+      }
+
+      // 4. Growth Suggestion Agent
+      let growth;
+      const growth_start = Date.now();
+      try {
+        appendLogToJob('📍 阶段 4/5: 启动 GrowthSuggestionAgent (私域增长智能体)...');
+        const growthInput = { goal, cadence: strategy.output.cadence, goods, selling_points: strategy.output.selling_points };
+        const growthResult = await runGrowthAgent(growthInput);
+        if (growthResult.success) {
+          appendLogToJob(`   ✅ 完成: 生成 ${(growthResult.result?.suggestions || []).length} 条增长建议`);
+        } else {
+          appendLogToJob(`   ⚠️  降级: 使用默认增长建议 (${growthResult.error?.substring(0, 50)}...)`);
+        }
+        recordAgentRun('GrowthSuggestionAgent', growthInput, growthResult.result || growthResult, growthResult.success ? 'SUCCESS' : 'ERROR');
+        const growth_end = Date.now();
+        growth = {
+          started_at: new Date(growth_start).toISOString(),
+          finished_at: new Date(growth_end).toISOString(),
+          output: growthResult.success ? growthResult.result : {
+            suggestions: [
+              { type: '拉新', action: '内容结尾加私信领取福利', why: '提高触达', channel: '小红书 抖音' },
+              { type: '促活', action: '社群每日福利推送', why: '激活用户', channel: '社群' },
+              { type: '复购', action: '活动后3天复购提醒', why: '提升复购率', channel: '好友/朋友圈' },
+            ],
+            next_steps: ['生成社群话术', '生成触达模板']
+          }
+        };
+      } catch (err) {
+        appendLogToJob(`   ❌ 错误: GrowthSuggestionAgent 异常 - ${err.message?.substring(0, 60)}`);
+        const growth_end = Date.now();
+        growth = {
+          started_at: new Date(growth_start).toISOString(),
+          finished_at: new Date(growth_end).toISOString(),
+          output: {
+            suggestions: [
+              { type: '拉新', action: '分享推荐', why: '扩大影响', channel: '微信' },
+            ],
+            next_steps: ['优化文案']
+          }
+        };
+      }
+
+      // 5. Optimization Agent
+      let optimize;
+      const optim_start = Date.now();
+      try {
+        appendLogToJob('📍 阶段 5/5: 启动 OptimizationAgent (优化智能体)...');
+        const optimizeInput = { signals: ['copy', 'export', 'feedback'], history_hint: 'cold_start', job_id: id, user_id: req.user.id };
+        const optimizeResult = await runOptimizationAgent(optimizeInput);
+        if (optimizeResult.success) {
+          appendLogToJob(`   ✅ 完成: 生成优化建议`);
+        } else {
+          appendLogToJob(`   ⚠️  降级: 使用默认优化建议 (${optimizeResult.error?.substring(0, 50)}...)`);
+        }
+        recordAgentRun('OptimizationAgent', optimizeInput, optimizeResult.result || optimizeResult, optimizeResult.success ? 'SUCCESS' : 'ERROR');
+        const optim_end = Date.now();
+        optimize = {
+          started_at: new Date(optim_start).toISOString(),
+          finished_at: new Date(optim_end).toISOString(),
+          output: optimizeResult.success ? optimizeResult.result : {
+            tips: ['建议标题突出卖点', '福利信息前置可提升转化'],
+            ab_hypotheses: [
+              { name: '福利前置', metric: '转化率', expected: '+5%' },
+            ]
+          }
+        };
+      } catch (err) {
+        appendLogToJob(`   ❌ 错误: OptimizationAgent 异常 - ${err.message?.substring(0, 60)}`);
+        const optim_end = Date.now();
+        optimize = {
+          started_at: new Date(optim_start).toISOString(),
+          finished_at: new Date(optim_end).toISOString(),
+          output: {
+            tips: ['优化内容质量'],
+            ab_hypotheses: []
+          }
+        };
+      }
+
+      // 收集最终输出
+      const existingJobRow = db.prepare('SELECT output_json FROM jobs WHERE id = ?').get(id);
+      const existingOutput = existingJobRow && existingJobRow.output_json ? JSON.parse(existingJobRow.output_json) : {};
+      const existingLogs = Array.isArray(existingOutput.logs) ? existingOutput.logs : [];
+
+      const drafts = (adapt.output.drafts || []);
+      appendLogToJob(`\n📊 执行完成统计:`);
+      appendLogToJob(`   ✓ 生成平台数: ${drafts.length}`);
+      appendLogToJob(`   ✓ 增长建议数: ${(growth.output.suggestions || []).length}`);
+      appendLogToJob(`   ✓ 优化建议数: ${(optimize.output.tips || []).length}`);
+      appendLogToJob(`🎉 所有 Agent 执行完成，总耗时 ${Date.now() - startedAt}ms`);
+      
+      const output = {
+        drafts: drafts,
+        logs: existingLogs,
+        stages: {
+          strategy: {
+            started_at: strategy.started_at,
+            finished_at: strategy.finished_at,
+            output: strategy.output
+          },
+          content_generation: {
+            started_at: content.started_at,
+            finished_at: content.finished_at,
+            output: content.output.versions
+          },
+          platform_adaptation: {
+            started_at: adapt.started_at,
+            finished_at: adapt.finished_at,
+            output: { platforms: drafts.map(d => d.platform) }
+          },
+          growth: {
+            started_at: growth.started_at,
+            finished_at: growth.finished_at,
+            output: growth.output
+          },
+          optimization: {
+            started_at: optimize.started_at,
+            finished_at: optimize.finished_at,
+            output: optimize.output
+          }
         },
-        {
-          platform: '朋友圈',
-          version: 'v1',
-          tokens: estimateTokens(content.output.versions.standard),
-          content: `${merchant || ''} ${goods || '新品'}\n${content.output.versions.standard}\n\n（需要链接/福利私聊我）`,
-        },
-        {
-          platform: '抖音',
-          version: 'v1',
-          tokens: estimateTokens(content.output.versions.promo),
-          content: `【口播脚本】\n1）一句话痛点：${audience || '你'}是不是也…\n2）抛卖点：${strategy.output.selling_points.join('；')}\n3）给福利：${content.output.versions.promo}\n4）收口：评论区/私信/进群领取`,
-        },
-      ],
-    }
-  );
+      };
 
-  const growth = runAgent(
-    'GrowthSuggestionAgent',
-    { goal, cadence: strategy.output.cadence },
-    {
-      suggestions: [
-        { type: '拉新', action: '公域内容结尾加“进群/加企微领券”', why: '提高承接率', channel: '小红书/抖音' },
-        { type: '促活', action: '社群预热：每日 1 条“进度+福利”', why: '提高到场', channel: '社群/企微' },
-        { type: '复购', action: '活动后 3 天：老客专属复购提醒', why: '提升复购', channel: '企微/朋友圈' },
-      ],
-      next_steps: ['生成社群通知话术', '生成企微触达话术', '生成复购提醒模板'],
-    }
-  );
+      db.prepare('UPDATE jobs SET status = ?, output_json = ?, updated_at = ? WHERE id = ?')
+        .run('completed', JSON.stringify(output), new Date().toISOString(), id);
 
-  const optimize = runAgent(
-    'OptimizationAgent',
-    { signals: ['copy', 'export', 'feedback'], history_hint: 'cold_start' },
-    {
-      tips: [
-        '如果点击复制多但反馈“太长”，下一轮自动缩短 20%',
-        '如果“老板口吻”版本被收藏，将提高该口吻权重',
-        '平台使用分布会影响默认勾选平台',
-      ],
-      ab_hypotheses: [
-        { name: '标题更直接', metric: '复制率', expected: '+5%' },
-        { name: '福利前置', metric: '转化率', expected: '+3%' },
-      ],
+    } catch (err) {
+      console.error('[pipeline] Error:', err);
+      appendLogToJob(`❌ 管道执行失败: ${err.message || err}`);
+      db.prepare('UPDATE jobs SET status = ?, updated_at = ? WHERE id = ?')
+        .run('error', new Date().toISOString(), id);
     }
-  );
-
-  const output = {
-    drafts: adapt.output.drafts,
-    logs: [
-      `[pipeline] StrategyAgent -> ContentGenerationAgent -> PlatformAdaptationAgent -> GrowthSuggestionAgent -> OptimizationAgent`,
-      `[pipeline] elapsed_ms=${Date.now() - startedAt}`,
-    ],
-    stages: {
-      strategy: strategy.output,
-      content_versions: content.output.versions,
-      platform_adaptation: { platforms: adapt.output.drafts.map((d) => d.platform) },
-      growth: growth.output,
-      optimization: optimize.output,
-    },
-  };
-  db.prepare('UPDATE jobs SET status = ?, output_json = ?, updated_at = ? WHERE id = ?')
-    .run('completed', JSON.stringify(output), new Date().toISOString(), id);
-  return res.json({ id });
+  })();
 });
 
 app.get('/api/jobs/:id', requireAuth, (req, res) => {
@@ -775,13 +1045,13 @@ app.post('/api/growth/plans/from-job', requireAuth, (req, res) => {
 
   const now = new Date().toISOString();
   const id = `gp_${nanoid(10)}`;
-  const title = `私域增长动作计划 · ${String(input.goods || '任务')}`;
+  const title = `绉佸煙澧為暱鍔ㄤ綔璁″垝 路 ${String(input.goods || '浠诲姟')}`;
   const plan = {
     job_id: parsed.data.job_id,
     merchant: input.merchant || '',
     goods: input.goods || '',
     goal: input.goal || '',
-    cadence: st.strategy?.cadence || ['预热', '爆发', '复购'],
+    cadence: st.strategy?.cadence || ['棰勭儹', '鐖嗗彂', '澶嶈喘'],
     actions: (growth.suggestions || []).map((s, idx) => ({
       id: `act_${idx + 1}`,
       type: s.type,
@@ -828,8 +1098,8 @@ app.get('/api/profile/recommendations', requireAuth, (_req, res) => {
       platforms: Array.isArray(lastInput.platforms) && lastInput.platforms.length ? lastInput.platforms : [topPlatform, '朋友圈'],
     },
     reasons: [
-      `基于最近使用行为：更常用的平台为「${topPlatform}」`,
-      '基于最近一次任务输入：沿用目标/风格/人群以降低重复填写成本',
+      `基于最近使用行为：最常使用的平台为“${topPlatform}”。`,
+      '基于最近一次任务输入：未使用目标/风格/人群以降低重复填写成本',
     ],
   };
   return res.json({ recommendations: rec });
@@ -874,17 +1144,17 @@ app.post('/api/jobs/:id/regenerate', requireAuth, (req, res) => {
   const inObj = JSON.parse(row.input_json || '{}');
   const output = {
     drafts: [
-      { platform: '小红书', version: 'v1', tokens: 430, content: `（再生成）${String(inObj.goods || '新品')} 小红书种草文案 v1...` },
-      { platform: '朋友圈', version: 'v1', tokens: 401, content: `（再生成）${String(inObj.goods || '新品')} 朋友圈文案 v1...` },
-      { platform: '抖音', version: 'v1', tokens: 520, content: `（再生成）${String(inObj.goods || '新品')} 抖音口播脚本 v1...` }
+      { platform: '小红书', version: 'v1', tokens: 430, content: `（重新生成）${String(inObj.goods || '新品')} 小红书种草文案 v1...` },
+      { platform: '朋友圈', version: 'v1', tokens: 401, content: `（重新生成）${String(inObj.goods || '新品')} 朋友圈文案 v1...` },
+      { platform: '抖音', version: 'v1', tokens: 520, content: `（重新生成）${String(inObj.goods || '新品')} 抖音口播脚本 v1...` }
     ],
     logs: [
       '[regen] INFO: Re-running pipeline with same inputs...',
       '[regen] SUCCESS: New drafts generated.'
     ],
     stages: {
-      strategy: { strategy_summary: '（再生成）已基于相同输入重新规划节奏' },
-      growth: { suggestions: [{ type: '复购', action: '再生成后建议复盘并二次触达', why: '提升复购', channel: '企微' }] },
+      strategy: { strategy_summary: '锛堝啀鐢熸垚锛夊凡鍩轰簬鐩稿悓杈撳叆閲嶆柊瑙勫垝鑺傚' },
+      growth: { suggestions: [{ type: '复购', action: '重新生成后建议隔天再二次触达', why: '提升复购', channel: '好友' }] },
     },
   };
   db.prepare('UPDATE jobs SET status = ?, output_json = ?, updated_at = ? WHERE id = ?')
@@ -918,7 +1188,12 @@ app.get('/api/merchants', requireAuth, (_req, res) => {
   }
   const total = db.prepare(`SELECT COUNT(*) as cnt FROM merchants ${where}`).get(...params).cnt;
   const rows = db
-    .prepare(`SELECT id, name, tier, status, score, updated_at FROM merchants ${where} ORDER BY updated_at DESC LIMIT ? OFFSET ?`)
+    .prepare(
+      `SELECT id, name, tier, status, score, logo_url, updated_at
+       FROM merchants ${where}
+       ORDER BY updated_at DESC
+       LIMIT ? OFFSET ?`
+    )
     .all(...params, pageSize, offset);
   return res.json({ page, pageSize, total, merchants: rows });
 });
@@ -1042,7 +1317,7 @@ app.get('/api/merchants.csv', requireAuth, (req, res) => {
     params.push(status);
   }
   const rows = db
-    .prepare(`SELECT id, name, tier, status, score, updated_at FROM merchants ${where} ORDER BY updated_at DESC LIMIT 5000`)
+    .prepare(`SELECT id, name, tier, status, score, logo_url, updated_at FROM merchants ${where} ORDER BY updated_at DESC LIMIT 5000`)
     .all(...params);
   const csv = toCsv(rows, [
     { header: 'id', value: 'id' },
@@ -1050,6 +1325,7 @@ app.get('/api/merchants.csv', requireAuth, (req, res) => {
     { header: 'tier', value: 'tier' },
     { header: 'status', value: 'status' },
     { header: 'score', value: 'score' },
+    { header: 'logo_url', value: 'logo_url' },
     { header: 'updated_at', value: 'updated_at' },
   ]);
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -1210,7 +1486,7 @@ app.get('/api/favorites', requireAuth, (req, res) => {
   const limit = Math.min(Number(req.query.limit || 100), 500);
   const params = [req.user.id];
   let where = 'WHERE user_id = ?';
-  if (category && category !== '全部内容') {
+  if (category && category !== '鍏ㄩ儴鍐呭') {
     where += ' AND category = ?';
     params.push(category);
   }
@@ -1256,7 +1532,7 @@ app.post('/api/favorites', requireAuth, (req, res) => {
   ).run(
     id,
     req.user.id,
-    parsed.data.category || '全部内容',
+    parsed.data.category || '鍏ㄩ儴鍐呭',
     parsed.data.title,
     parsed.data.author,
     parsed.data.published_at,
@@ -1273,7 +1549,7 @@ app.post('/api/favorites/from-job-draft', requireAuth, (req, res) => {
   const schema = z.object({
     job_id: z.string().min(1),
     idx: z.number().int().min(0).max(20).default(0),
-    category: z.string().min(1).max(40).default('任务文案'),
+    category: z.string().min(1).max(40).default('浠诲姟文档'),
   });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'VALIDATION', details: parsed.error.flatten() });
@@ -1285,7 +1561,7 @@ app.post('/api/favorites/from-job-draft', requireAuth, (req, res) => {
   if (!d) return res.status(400).json({ error: 'NO_DRAFT' });
   const now = new Date().toISOString();
   const id = `fav_${nanoid(10)}`;
-  const title = `${row.name} · ${d.platform} · ${d.version}`;
+  const title = `${row.name} 路 ${d.platform} 路 ${d.version}`;
   const content_html = `<h3>${title}</h3><p>${String(d.content || '').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br/>')}</p>`;
   const excerpt = String(d.content || '').slice(0, 120);
   db.prepare(
@@ -1616,7 +1892,7 @@ app.get('/api/analytics/visits', requireAuth, (req, res) => {
     .all(...params, pageSize, offset);
 
   const items = rows.map((r) => {
-    let geo = '中国 上海';
+    let geo = '涓浗 涓婃捣';
     let stay = 30;
     let action = '浏览中';
     try {
@@ -1629,7 +1905,7 @@ app.get('/api/analytics/visits', requireAuth, (req, res) => {
     }
     // Map status to action tags (page design expects chinese tags)
     const tag =
-      r.status === 'FAILED' ? { label: '异常', color: 'red' } : action === '已支付' ? { label: '已支付', color: 'green' } : action === '咨询' ? { label: '咨询', color: 'blue' } : { label: '浏览中', color: 'yellow' };
+      r.status === 'FAILED' ? { label: '异常', color: 'red' } : action === '已处理' ? { label: '已处理', color: 'green' } : action === '咨询' ? { label: '咨询', color: 'blue' } : { label: '浏览中', color: 'yellow' };
     return {
       visitorId: `#${String(r.user_id).replace(/^usr_/, 'USR-').toUpperCase()}`,
       geo,
@@ -1714,7 +1990,7 @@ app.get('/api/analytics/funnel', requireAuth, (req, res) => {
       { key: 'enter_home', label: '进入首页', uv: base },
       { key: 'click_register', label: '点击注册', uv: clickRegister },
       { key: 'fill_form', label: '填写表单', uv: fillForm },
-      { key: 'activated', label: '验证激活', uv: activated },
+      { key: 'activated', label: '验证成功', uv: activated },
     ],
   });
 });
@@ -1726,4 +2002,3 @@ app.listen(PORT, () => {
   // eslint-disable-next-line no-console
   console.log(`[backend] listening on http://localhost:${PORT}`);
 });
-

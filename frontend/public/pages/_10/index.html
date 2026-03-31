@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 
 <html lang="zh-CN"><head>
 <meta charset="utf-8"/>
@@ -15,8 +15,8 @@
       theme: {
         extend: {
           colors: {
-            primary: '#09b3ba',
-            darkBg: '#0f172a',
+            primary: '#d4a373',
+            darkBg: '#111317',
             darkCard: '#1e293b',
             darkBorder: '#334155'
           },
@@ -32,7 +32,7 @@
   </script>
 <style data-purpose="global-styles">
     body {
-      background-color: #0f172a;
+      background-color: #111317;
       color: #f1f5f9;
       font-family: 'EB Garamond', serif;
     }
@@ -41,7 +41,7 @@
       width: 6px;
     }
     ::-webkit-scrollbar-track {
-      background: #0f172a;
+      background: #111317;
     }
     ::-webkit-scrollbar-thumb {
       background: #334155;
@@ -49,23 +49,28 @@
     }
     /* Tab Active Indicator Simulation */
     .tab-active {
-      color: #09b3ba;
-      border-bottom: 2px solid #09b3ba;
+      color: #d4a373;
+      border-bottom: 2px solid #d4a373;
     }
   </style>
 <style data-purpose="form-elements">
     /* Custom Switch Style */
     .switch-checkbox:checked + .switch-label {
-      background-color: #09b3ba;
+      background-color: #d4a373;
     }
     .switch-checkbox:checked + .switch-label .switch-dot {
       transform: translateX(100%);
     }
     /* Custom Slider Style */
     input[type=range] {
-      accent-color: #09b3ba;
+      accent-color: #d4a373;
     }
   </style>
+    <style>
+        .bg-gradient-radial {
+            background: radial-gradient(circle at top right, rgba(212,163,115,0.08) 0%, #0a0c10 80%);
+        }
+    </style>
 </head>
 <body class="min-h-screen p-4 md:p-8">
 <!-- BEGIN: ConfigCenterContainer -->

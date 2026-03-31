@@ -31,10 +31,12 @@
     return Array.from(document.querySelectorAll(tag)).find((el) => (el.textContent || '').includes(text));
   }
 
-  function getSelectValue(labelText) {
+  function getFieldValue(labelText) {
     const label = Array.from(document.querySelectorAll('label')).find((l) => (l.textContent || '').includes(labelText));
     if (!label) return null;
     const wrap = label.closest('div');
+    const input = wrap?.querySelector('input[type="text"]');
+    if (input && input.value.trim()) return input.value.trim();
     const sel = wrap?.querySelector('select');
     return sel?.value || sel?.selectedOptions?.[0]?.textContent || null;
   }
@@ -44,7 +46,7 @@
     const platforms = [];
     for (const l of labels) {
       const input = l.querySelector('input[type="checkbox"]');
-      if (input && input.checked) {
+      if (input && input.checked && !input.classList.contains('sr-only')) {
         const name = l.textContent.trim();
         if (name) platforms.push(name);
       }
@@ -74,29 +76,179 @@
     terminal.scrollTop = terminal.scrollHeight;
   }
 
+  const stepOrder = ['strategy', 'content', 'platform', 'growth'];
+  function setStepState(step, state, subtitle) {
+    const root = document.querySelector(`[data-step="${step}"]`);
+    if (!root) return;
+    const circle = root.querySelector('div.w-8.h-8');
+    const icon = circle?.querySelector('.material-symbols-outlined');
+    const title = root.querySelector('p.text-xs.font-bold');
+    const sub = root.querySelector('p.text-[10px]');
+    const bar = root.querySelector('div.bg-primary') || root.querySelector('div.bg-slate-100 div');
+
+    const resetClasses = (el, cls) => { if (!el) return; el.className = cls; };
+    const resetCircle = () => resetClasses(circle, 'w-8 h-8 rounded-full flex items-center justify-center z-10 shrink-0');
+
+    resetCircle();
+    switch (state) {
+      case 'done':
+        circle.className += ' bg-emerald-500 border border-emerald-400 shadow-lg shadow-emerald-400/30';
+        if (icon) { icon.textContent = 'check'; icon.className = 'material-symbols-outlined text-white text-sm'; }
+        if (title) title.className = 'text-xs font-bold text-emerald-400';
+        if (sub && subtitle) sub.textContent = subtitle;
+        if (bar) bar.style.width = '100%';
+        break;
+      case 'active':
+        circle.className += ' bg-primary border border-primary shadow-lg shadow-primary/30';
+        if (icon) { icon.textContent = 'bolt'; icon.className = 'material-symbols-outlined text-white text-sm animate-pulse'; }
+        if (title) title.className = 'text-xs font-bold text-primary';
+        if (sub && subtitle) sub.textContent = subtitle;
+        if (bar) bar.style.width = '65%';
+        break;
+      case 'error':
+        circle.className += ' bg-red-500 border border-red-400 shadow-lg shadow-red-400/30';
+        if (icon) { icon.textContent = 'error'; icon.className = 'material-symbols-outlined text-white text-sm'; }
+        if (title) title.className = 'text-xs font-bold text-red-400';
+        if (sub && subtitle) sub.textContent = subtitle;
+        if (bar) bar.style.width = '0%';
+        break;
+      default:
+        circle.className += ' bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700';
+        if (icon) { icon.textContent = 'more_horiz'; icon.className = 'material-symbols-outlined text-slate-400 text-sm'; }
+        if (title) title.className = 'text-xs font-bold text-slate-400';
+        if (sub && subtitle) sub.textContent = subtitle;
+        if (bar) bar.style.width = '0%';
+    }
+  }
+
+  function renderPipelineFromStatus(statusText) {
+    const status = (statusText || '').toUpperCase();
+    const mapping = [
+      ['QUEUED', 'strategy'],
+      ['PENDING', 'strategy'],
+      ['INIT', 'strategy'],
+      ['RUNNING', 'content'],
+      ['GENERATING', 'content'],
+      ['ADAPTING', 'platform'],
+      ['PLATFORM', 'platform'],
+      ['POST', 'growth'],
+      ['SUCCEEDED', 'growth'],
+      ['FAILED', 'growth'],
+    ];
+    let current = 'strategy';
+    for (const [key, step] of mapping) {
+      if (status.includes(key)) { current = step; break; }
+    }
+
+    stepOrder.forEach((s) => setStepState(s, 'todo'));
+    const idx = stepOrder.indexOf(current);
+    stepOrder.forEach((s, i) => {
+      if (i < idx) setStepState(s, 'done');
+      if (i === idx) setStepState(s, status.includes('FAILED') ? 'error' : 'active');
+    });
+    if (status.includes('SUCCEEDED')) stepOrder.forEach((s) => setStepState(s, 'done'));
+    if (status.includes('FAILED')) setStepState('growth', 'error', '任务失败，请检查日志');
+  }
+
+  function appendLogsFromJob(job) {
+    const logs = job?.output?.logs || [];
+    if (!Array.isArray(logs) || !logs.length) return;
+    const terminal = document.querySelector('[data-purpose="live_stream.log"]')?.closest('section')?.querySelector('.p-4.h-64')
+      || document.querySelector('.p-4.h-64');
+    if (!terminal) return;
+    const existing = Array.from(terminal.querySelectorAll('div')).map((d) => d.textContent);
+    logs.forEach((line) => {
+      if (!existing.includes(line)) appendLog(line);
+    });
+  }
+
+  function pickJobId() {
+    try {
+      const list = JSON.parse(localStorage.getItem('stitch_job_ids') || '[]');
+      if (Array.isArray(list) && list.length) return list[list.length - 1];
+    } catch {}
+    return localStorage.getItem('stitch_last_job_id');
+  }
+
+  async function pollJobStatus() {
+    const jobId = pickJobId();
+    if (!jobId || !api) return;
+    try {
+      const res = await api(`/api/jobs/${jobId}`);
+      const job = res?.job || res;
+      if (!job) return;
+      renderPipelineFromStatus(job.status || job.state || '');
+      appendLogsFromJob(job);
+      return job.status || job.state || '';
+    } catch {
+      // silent
+    }
+  }
+
+  // 定时轮询控制
+  let pollIntervalId = null;
+  function startPolling() {
+    if (pollIntervalId) clearInterval(pollIntervalId);
+    // 立即执行一次
+    pollJobStatus().then((status) => {
+      if (status && (status.toUpperCase().includes('COMPLETED') || status.toUpperCase().includes('ERROR') || status.toUpperCase().includes('SUCCEEDED') || status.toUpperCase().includes('FAILED'))) {
+        stopPolling();
+      }
+    });
+    // 然后每1秒轮询一次
+    pollIntervalId = setInterval(async () => {
+      const status = await pollJobStatus();
+      if (status && (status.toUpperCase().includes('COMPLETED') || status.toUpperCase().includes('ERROR') || status.toUpperCase().includes('SUCCEEDED') || status.toUpperCase().includes('FAILED'))) {
+        stopPolling();
+      }
+    }, 1000);
+  }
+
+  function stopPolling() {
+    if (pollIntervalId) {
+      clearInterval(pollIntervalId);
+      pollIntervalId = null;
+    }
+  }
+
   async function runJob() {
     try {
-      const merchant = getSelectValue('商家选择');
-      const goods = getSelectValue('关联商品');
-      const campaign = getSelectValue('关联活动');
-      const style = getSelectValue('文案风格');
-      const audience = getSelectValue('目标人群');
-      const goal = getSelectValue('营销目标');
+      const merchant = getFieldValue('商家选择');
+      const goods = getFieldValue('关联商品');
+      const campaign = getFieldValue('关联活动');
+      const style = getFieldValue('文案风格');
+      const audience = getFieldValue('目标人群');
+      const goal = getFieldValue('营销目标');
       const platforms = getCheckedPlatforms();
       const toggles = getToggles();
       const note = document.querySelector('textarea')?.value || '';
 
-      appendLog('[00:00:00] INFO: Starting job...');
-      const res = await api('/api/jobs', {
-        method: 'POST',
-        body: {
-          name: `${goods || '内容生成'} · ${platforms.join('/') || '多平台'}`,
-          input: { merchant, goods, campaign, style, audience, goal, platforms, toggles, note },
-        },
-      });
-      localStorage.setItem('stitch_last_job_id', res.id);
-      appendLog(`[00:00:01] SUCCESS: Job created: ${res.id}`);
-      toast('已完成生成', 'success');
+      const targets = platforms.length ? platforms : ['多平台'];
+      appendLog(`[00:00:00] INFO: Starting job for ${targets.length} platform(s)...`);
+
+      const createdIds = [];
+      let idx = 0;
+      for (const platform of targets) {
+        idx += 1;
+        appendLog(`[00:00:${String(idx).padStart(2, '0')}] INFO: Creating job for ${platform}...`);
+        const res = await api('/api/jobs', {
+          method: 'POST',
+          body: {
+            name: `${goods || '内容生成'} · ${platform}`,
+            input: { merchant, goods, campaign, style, audience, goal, platforms: [platform], toggles, note },
+          },
+        });
+        createdIds.push(res.id);
+        appendLog(`[00:00:${String(idx + 1).padStart(2, '0')}] SUCCESS: Job created (${platform}): ${res.id}`);
+      }
+
+      if (createdIds.length) {
+        localStorage.setItem('stitch_last_job_id', createdIds[createdIds.length - 1]);
+        localStorage.setItem('stitch_job_ids', JSON.stringify(createdIds));
+        // 启动轮询，实时获取任务状态和日志
+        startPolling();
+      }
+      toast(`已生成 ${createdIds.length} 个平台版本`, 'success');
       navigate('results');
     } catch (e) {
       toast('生成失败：请先登录（或检查后端）', 'error');
@@ -108,9 +260,12 @@
   if (cta) cta.addEventListener('click', (e) => { e.preventDefault(); runJob(); });
 
   // header buttons
-  const assetBtn = byText('button', '内容资产库');
+  const assetBtn = document.querySelector('button[data-page="favorites"]') || byText('button', '内容资产库');
   if (assetBtn) assetBtn.addEventListener('click', () => navigate('favorites'));
-  const notifyBtn = document.querySelector('button .material-symbols-outlined')?.closest('button');
+  const notifyBtn = Array.from(document.querySelectorAll('button')).find((btn) => {
+    const icon = btn.querySelector('.material-symbols-outlined');
+    return icon && icon.textContent.trim() === 'notifications';
+  });
   if (notifyBtn) notifyBtn.addEventListener('click', async () => {
     try {
       const res = await api('/api/notifications');
@@ -135,21 +290,15 @@
   });
 
   // sidebar nav
-  const navMap = [
-    ['工作台', 'workbench'],
-    ['数据看板', 'deep-analytics'],
-    ['AI 助手', 'prompt-lab'],
-    ['系统设置', 'settings'],
-  ];
-  for (const [label, page] of navMap) {
-    const a = Array.from(document.querySelectorAll('a')).find((x) => (x.textContent || '').includes(label));
-    if (a) {
-      a.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        navigate(page);
-      });
-    }
+  const navLinks = Array.from(document.querySelectorAll('a[data-page]'));
+  for (const link of navLinks) {
+    const page = link.getAttribute('data-page');
+    if (!page) continue;
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      navigate(page);
+    });
   }
 
   // Personalization: apply backend recommendations to reduce prompt burden
@@ -197,5 +346,21 @@
       // ignore (not logged in or no data yet)
     }
   })();
+
+  // Pipeline live watcher
+  renderPipelineFromStatus('INIT');
+  // 页面加载时，检查是否有正在进行的任务，若有则启动轮询
+  const currentJobId = pickJobId();
+  if (currentJobId) {
+    try {
+      api(`/api/jobs/${currentJobId}`).then(res => {
+        const job = res?.job || res;
+        const status = job?.status || '';
+        if (status && !status.toUpperCase().includes('COMPLETED') && !status.toUpperCase().includes('ERROR')) {
+          startPolling();
+        }
+      }).catch(() => {});
+    } catch {}
+  }
 })();
 

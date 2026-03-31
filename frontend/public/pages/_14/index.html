@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 
 <html lang="zh-CN"><head>
 <meta charset="utf-8"/>
@@ -15,11 +15,11 @@
         extend: {
           colors: {
             primary: {
-              DEFAULT: '#09b3ba',
+              DEFAULT: '#d4a373',
               dark: '#078d92',
               light: '#0ccdd5',
             },
-            background: '#0f172a',
+            background: '#111317',
             surface: '#1e293b',
           },
           fontFamily: {
@@ -36,7 +36,7 @@
 <!-- BEGIN: Custom Styles -->
 <style data-purpose="global-typography">
     body {
-      background-color: #0f172a;
+      background-color: #111317;
       color: #e2e8f0;
       font-family: 'EB Garamond', serif;
     }
@@ -48,14 +48,14 @@
       background: #1e293b;
     }
     ::-webkit-scrollbar-thumb {
-      background: #09b3ba;
+      background: #d4a373;
       border-radius: 4px;
     }
   </style>
 <style data-purpose="component-styling">
     .card-gradient {
-      background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
-      border: 1px solid rgba(9, 179, 186, 0.2);
+      background: linear-gradient(145deg, #1e293b 0%, #111317 100%);
+      border: 1px solid rgba(212, 163, 115, 0.2);
     }
     .funnel-step {
       clip-path: polygon(0% 0%, 90% 0%, 100% 50%, 90% 100%, 0% 100%, 10% 50%);
@@ -65,6 +65,11 @@
     }
   </style>
 <!-- END: Custom Styles -->
+    <style>
+        .bg-gradient-radial {
+            background: radial-gradient(circle at top right, rgba(212,163,115,0.08) 0%, #0a0c10 80%);
+        }
+    </style>
 </head>
 <body class="min-h-screen p-6">
 <!-- BEGIN: MainHeader -->

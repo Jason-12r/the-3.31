@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 
 <html lang="zh-CN"><head>
 <meta charset="utf-8"/>
@@ -16,8 +16,8 @@
       theme: {
         extend: {
           colors: {
-            primary: '#09b3ba',
-            darkBg: '#0f172a',
+            primary: '#d4a373',
+            darkBg: '#111317',
             darkCard: '#1e293b',
           },
           fontFamily: {
@@ -33,7 +33,7 @@
 <style data-purpose="custom-typography">
     body {
       font-family: 'EB Garamond', 'Noto Sans SC', serif;
-      background-color: #0f172a;
+      background-color: #111317;
       color: #f1f5f9;
     }
     .masonry-grid {
@@ -49,8 +49,8 @@
     }
     .content-card:hover {
       transform: translateY(-4px);
-      box-shadow: 0 10px 25px -5px rgba(9, 179, 186, 0.2);
-      border-color: #09b3ba;
+      box-shadow: 0 10px 25px -5px rgba(212, 163, 115, 0.2);
+      border-color: #d4a373;
     }
     .drawer-overlay {
       background-color: rgba(0, 0, 0, 0.7);
@@ -61,16 +61,21 @@
       width: 8px;
     }
     ::-webkit-scrollbar-track {
-      background: #0f172a;
+      background: #111317;
     }
     ::-webkit-scrollbar-thumb {
       background: #1e293b;
       border-radius: 4px;
     }
     ::-webkit-scrollbar-thumb:hover {
-      background: #09b3ba;
+      background: #d4a373;
     }
   </style>
+    <style>
+        .bg-gradient-radial {
+            background: radial-gradient(circle at top right, rgba(212,163,115,0.08) 0%, #0a0c10 80%);
+        }
+    </style>
 </head>
 <body class="dark min-h-screen">
 <!-- BEGIN: MainHeader -->

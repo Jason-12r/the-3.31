@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 
 <html lang="zh-CN"><head>
 <meta charset="utf-8"/>
@@ -15,7 +15,7 @@
       theme: {
         extend: {
           colors: {
-            primary: '#09b3ba',
+            primary: '#d4a373',
             dark: '#121212',
             surface: '#1e1e1e',
             border: '#333333'
@@ -70,6 +70,11 @@
       display: block;
     }
   </style>
+    <style>
+        .bg-gradient-radial {
+            background: radial-gradient(circle at top right, rgba(212,163,115,0.08) 0%, #0a0c10 80%);
+        }
+    </style>
 </head>
 <body class="min-h-screen">
 <!-- BEGIN: MainHeader -->
@@ -163,77 +168,8 @@
 </tr>
 </thead>
 <tbody>
-<!-- Row 1 -->
 <tr class="ant-table-row">
-<td class="px-6 py-5 text-sm font-mono text-gray-500">#M00921</td>
-<td class="px-6 py-5">
-<div class="flex items-center">
-<div class="w-10 h-10 rounded-full bg-gray-700 mr-3 flex-shrink-0">
-<img alt="Store" class="rounded-full" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCKY9Sf8M2IlF2pLG6EXxx4elwlHQgKN_B95eEXJCZhD_xzsiEexrmMc9qwcem_x0xYBfbn1iPCTeMcPvLXKEQzarbaLJu5A5ikyDZtSOlAE4B634glN3eMFt-omw5uC-jISe2YeN_W3z-sppTPQ7-T9dBBiwuSZx1CHxKyo1SwSzGo9pfcDlLCaSvDSKUnE9Cj7cr1Jk7P7zfsV0eINDIN573VW9fNPpUTsm2N6OsXnc5r72eFiINrBKs1j38Oe40ETGv6YTQxe10"/>
-</div>
-<div>
-<div class="text-sm font-semibold text-gray-200">雅叙阁中餐厅</div>
-<div class="text-xs text-gray-500">ID: 489201</div>
-</div>
-</div>
-</td>
-<td class="px-6 py-5 text-sm">餐饮美食</td>
-<td class="px-6 py-5 text-sm text-gray-400 font-serif italic">2023-10-15</td>
-<td class="px-6 py-5">
-<span class="px-2 py-1 bg-green-900/30 text-green-400 text-xs rounded border border-green-800/50">已入驻</span>
-</td>
-<td class="px-6 py-5 text-center">
-<button class="text-primary hover:text-opacity-80 text-sm font-medium mr-4" onclick="toggleDrawer(true)">查看详情</button>
-<button class="text-red-500 hover:text-opacity-80 text-sm font-medium">禁用</button>
-</td>
-</tr>
-<!-- Row 2 -->
-<tr class="ant-table-row">
-<td class="px-6 py-5 text-sm font-mono text-gray-500">#M00922</td>
-<td class="px-6 py-5">
-<div class="flex items-center">
-<div class="w-10 h-10 rounded-full bg-gray-700 mr-3 flex-shrink-0">
-<img alt="Store" class="rounded-full" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDh9NYBPYwhlPBuXUbV_8iNVKsoVNNX1vrLYv4OeP5trqxSfC96uafn5t_iNLIMkvYH3TF5BGXyr_kDEDocydax-L1c7-hedgbFjx-Ss2zJRVGGYF7LoUFgYwiscMGg7sU4Ag9csM46wxARIqAwZswbbGal_CaOzg3hEC6sukulrxAk-LzN0LkxuBBCnU57HvAvnUmnCNEWlZu_XoU4YcS90HDlDuGrtAQ2lAqEmCaP3dhY1hPkleLUMKQYfuDGRCEe6Q8gUMjxgu0"/>
-</div>
-<div>
-<div class="text-sm font-semibold text-gray-200">极光健身俱乐部</div>
-<div class="text-xs text-gray-500">ID: 489202</div>
-</div>
-</div>
-</td>
-<td class="px-6 py-5 text-sm">体育运动</td>
-<td class="px-6 py-5 text-sm text-gray-400 font-serif italic">2023-11-02</td>
-<td class="px-6 py-5">
-<span class="px-2 py-1 bg-blue-900/30 text-blue-400 text-xs rounded border border-blue-800/50">审核中</span>
-</td>
-<td class="px-6 py-5 text-center">
-<button class="text-primary hover:text-opacity-80 text-sm font-medium mr-4" onclick="toggleDrawer(true)">查看详情</button>
-<button class="text-red-500 hover:text-opacity-80 text-sm font-medium">禁用</button>
-</td>
-</tr>
-<!-- Row 3 -->
-<tr class="ant-table-row">
-<td class="px-6 py-5 text-sm font-mono text-gray-500">#M00923</td>
-<td class="px-6 py-5">
-<div class="flex items-center">
-<div class="w-10 h-10 rounded-full bg-gray-700 mr-3 flex-shrink-0">
-<img alt="Store" class="rounded-full" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAvG1WrdU5TWNOr8Wz3YvMPpU8ZXGVDTw3egAFosoHKUbXukAOCQmhPt0qcznp1_uF6YY677DiTcjIC78yJ2I4q7Yg257lBBQFJVsWaBFi84Ldf1y_FuX1n9uQeuAfrCSCBUD-fyV-fkasJif_pJXUQE4LlUKjkfoPMhQycz06OVC0T9ybWqSznH4uf4d48IZY6TCMdNsBFCvl9es3cWbA6H-MNELeZBLJHbvLelFGkDpT90zzmS4xhvIB4r8eOB0aUkndxlABP6AM"/>
-</div>
-<div>
-<div class="text-sm font-semibold text-gray-200">时光咖啡屋</div>
-<div class="text-xs text-gray-500">ID: 489203</div>
-</div>
-</div>
-</td>
-<td class="px-6 py-5 text-sm">休闲娱乐</td>
-<td class="px-6 py-5 text-sm text-gray-400 font-serif italic">2023-11-20</td>
-<td class="px-6 py-5">
-<span class="px-2 py-1 bg-green-900/30 text-green-400 text-xs rounded border border-green-800/50">已入驻</span>
-</td>
-<td class="px-6 py-5 text-center">
-<button class="text-primary hover:text-opacity-80 text-sm font-medium mr-4" onclick="toggleDrawer(true)">查看详情</button>
-<button class="text-red-500 hover:text-opacity-80 text-sm font-medium">禁用</button>
-</td>
+  <td colspan="6" class="px-6 py-6 text-center text-gray-500">暂无商家，请点击“新增商家”添加</td>
 </tr>
 </tbody>
 </table>
@@ -250,6 +186,49 @@
 </div>
 </div>
 <!-- END: MerchantTable -->
+<!-- BEGIN: MerchantInfoPanel -->
+<section class="mt-8 bg-surface border border-border rounded-custom overflow-hidden" data-purpose="merchant-info-panel">
+<div class="px-6 py-5 border-b border-border flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+<div>
+<p class="text-xs uppercase tracking-[0.3em] text-primary/80 mb-2">Merchant Snapshot</p>
+<h2 class="text-lg font-semibold">新增商户信息</h2>
+<p class="text-sm text-gray-500 mt-1">新建的商户会优先展示在这里，方便继续完善资料与跟进状态。</p>
+</div>
+<div class="flex items-center gap-3 text-xs text-gray-400">
+<span class="px-3 py-1 rounded-full border border-border bg-dark/60">实时同步</span>
+<span class="px-3 py-1 rounded-full border border-border bg-dark/60">延续当前页面风格</span>
+</div>
+</div>
+<div class="p-6 bg-gradient-radial">
+<div class="grid grid-cols-1 xl:grid-cols-[280px_minmax(0,1fr)] gap-6 items-start">
+<div class="bg-dark/70 border border-border rounded-custom p-5">
+<p class="text-xs uppercase tracking-[0.3em] text-gray-500 mb-3">Overview</p>
+<div class="space-y-4">
+<div>
+<p class="text-3xl font-semibold text-white" id="merchantInfoCount">0</p>
+<p class="text-sm text-gray-500 mt-1">已记录的新增商户</p>
+</div>
+<div class="grid grid-cols-2 gap-3 text-sm">
+<div class="rounded-custom border border-border bg-surface/60 p-3">
+<p class="text-gray-500 mb-1">最近动作</p>
+<p class="text-white" id="merchantInfoLatestTime">等待新增</p>
+</div>
+<div class="rounded-custom border border-border bg-surface/60 p-3">
+<p class="text-gray-500 mb-1">覆盖行业</p>
+<p class="text-white" id="merchantInfoTierCount">0 类</p>
+</div>
+</div>
+</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4" id="merchantInfoGrid">
+<div class="border border-dashed border-border rounded-custom p-6 text-sm text-gray-500 bg-dark/40">
+  暂无新增商户，点击上方“新增商家”后会在这里展示商户资料。
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- END: MerchantInfoPanel -->
 </main>
 <!-- END: MainLayout -->
 <!-- BEGIN: MerchantDetailDrawer -->

@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 
 <html lang="zh-CN"><head>
 <meta charset="utf-8"/>
@@ -16,7 +16,7 @@
       theme: {
         extend: {
           colors: {
-            primary: '#09b3ba',
+            primary: '#d4a373',
             dark: '#0a0a0a',
             surface: '#141414',
             border: '#262626',
@@ -57,12 +57,12 @@
       border: 1px solid #262626;
     }
     .stat-value {
-      color: #09b3ba;
-      text-shadow: 0 0 10px rgba(9, 179, 186, 0.2);
+      color: #d4a373;
+      text-shadow: 0 0 10px rgba(212, 163, 115, 0.2);
     }
     .active-tab {
-      border-bottom: 2px solid #09b3ba;
-      color: #09b3ba;
+      border-bottom: 2px solid #d4a373;
+      color: #d4a373;
     }
     .chart-placeholder {
       background: repeating-linear-gradient(
@@ -74,6 +74,11 @@
       );
     }
   </style>
+    <style>
+        .bg-gradient-radial {
+            background: radial-gradient(circle at top right, rgba(212,163,115,0.08) 0%, #0a0c10 80%);
+        }
+    </style>
 </head>
 <body class="min-h-screen">
 <!-- BEGIN: MainHeader -->
@@ -276,7 +281,7 @@
       mainCanvas.width = 800;
       mainCanvas.height = 350;
       
-      ctx.strokeStyle = '#09b3ba';
+      ctx.strokeStyle = '#d4a373';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(0, 300);
@@ -286,8 +291,8 @@
 
       // Add Gradient Fill
       const gradient = ctx.createLinearGradient(0, 0, 0, 350);
-      gradient.addColorStop(0, 'rgba(9, 179, 186, 0.2)');
-      gradient.addColorStop(1, 'rgba(9, 179, 186, 0)');
+      gradient.addColorStop(0, 'rgba(212, 163, 115, 0.2)');
+      gradient.addColorStop(1, 'rgba(212, 163, 115, 0)');
       ctx.lineTo(800, 350);
       ctx.lineTo(0, 350);
       ctx.fillStyle = gradient;
@@ -308,7 +313,7 @@
       ctx.beginPath();
       ctx.moveTo(centerX, centerY);
       ctx.arc(centerX, centerY, radius, 0, Math.PI * 1.1);
-      ctx.fillStyle = '#09b3ba';
+      ctx.fillStyle = '#d4a373';
       ctx.fill();
 
       // Slice 2
